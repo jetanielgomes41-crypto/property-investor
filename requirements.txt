@@ -1,0 +1,13 @@
+flask
+pypdf
+pypdfium2
+zxing-cpp
+pillow
+openpyxl
+certifi
+truststore
+pyinstaller
+pywebview
+python-docx
+# reading scans (installed separately by the build, optional): rapidocr_onnxruntime
+# iPhone photos (HEIC), installed separately by the build, optional: pillow-heif

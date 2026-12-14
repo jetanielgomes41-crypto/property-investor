@@ -1,0 +1,43 @@
+# Property Investor versions
+
+Each version says how to get it:
+- Update file: computers that already have the program can drop the UPDATE file onto the window.
+- Full install: the FULL download is needed (new outside component or a change to the launcher).
+
+## V1.2.0
+Main: The contracts each process needs, clauses never cut, logo on every document
+Install: Full install (Windows Setup file or FULL zip, Mac FULL zip). It adds a new program file, so an Update file is not enough
+- Purchase and sale promissory contract (CPCV): the company buys or sells and the parties swap places. Deposit and extra deposit with the means of payment, the rest at the deed, deed deadline and who books it, free of charges or mortgage cancelled at the deed, bank loan condition, technical visits before the deed, estate agency with AMI licence, specific performance kept or excluded, certified signatures (CC art. 410(3)). Warnings for a missing use licence, a married seller, deposits above the price
+- Lease termination agreement (CC art. 1082): end date and keys, rent paid up to, amount owed, deposit returned or kept, condition of the property, utility contracts, mutual quittance. Opened from the unit, with the tenant, deposit and the last lease filled in
+- Each process shows the contracts it needs, in order: Revenda (purchase CPCV, works contract, service contract, sale CPCV), Arrendamento (purchase CPCV, works contract, service contract, lease). Each unit has its lease and its termination. The Contratos page has a picker with all six
+- Clauses are never cut in the middle: no paragraph breaks across two pages, a clause up to about a page moves whole to the next page, its title always goes with its text, the place and date stay with the signatures, table rows never split. Applies to the program's contracts, the Word models and the Word reports
+- Every Excel file the program makes (register of contracts, accountant's list, checklists, expenses, reports, IMPIC) starts with the company header: logo on the left, name, address and contacts on the right, landscape and fitted to the page width for printing. The CSV for the accountant stays plain
+- New document types: Revogação do arrendamento; register numbers CPC, CPV and REV
+
+Main: Leases and contractor agreements written by the program
+Install: Full install (Windows Setup file or FULL zip, Mac FULL zip)
+- Lease contract with a choice of property kind (room, flat, house, parking space, shop, storage, other) and use (permanent home, non-permanent home with its reason, non-residential). Titles and clauses follow the choice: shared areas and house rules for rooms, car plate and access for parking, furniture inventory, guarantor with waiver of prior execution, condominium rules, insurance
+- Works contract (empreitada) and service contract (prestação de serviços): object and attached documents, IMPIC licence, price with VAT added, included or reverse charge, payment plan by instalments with percentages and values, retention, penalty per day with a cap, extra works only in writing, waste to licensed operators, insurance, acceptance and warranty
+- Every clause can be switched off, edited, moved and new ones added; clauses refer to each other by number and the numbers follow the order. Company clause library
+- Live preview with filled values and blanks; empty fields print as a line to fill in by hand. Legal warnings that never block (CC arts. 1076, 1095, 1096; Lei 41/2015 art. 26; DL 97/2026)
+- Numbered ARR / EMP / PSV per year, filed in the unit, the property or Contratos, recorded in the contract register with its data; "Use as base" starts a new contract from an old one
+- Opened from the Contratos page, from a property's Contratos tab, or from a unit ("Write contract"), which fills tenant, rent, dates, deposit and the property's tax data
+- New document type: Contrato de prestação de serviços
+- Checked at six screen sizes, including the contract screens
+
+## V1.0.0
+Main: First version for Martins & Marabuto
+Install: Full install (Windows Setup file or FULL zip, Mac FULL zip)
+- Built from Property Archive V4.1.1: same archive engine, inbox, reading of scans and AT QR codes, viewer, invoices, accountant's zip, contracts from Word models, backups, updates and Setup file
+- Two kinds of deal, each with its own reference (MM-REVENDA-2026-001, MM-ARRENDAMENTO-2026-001): Revenda (analysis, purchase, design and permits, works, marketing, sale, closing) and Arrendamento (analysis, purchase, design and permits, works, letting)
+- The mediator is a role, not part of the process: each stage says who handles it (us, the mediator, both), each document records who handed it over, a missing document says who to ask. "Ask for documents" groups everything missing by who has it, ready to copy or e-mail to the mediator. Turning the mediator off in Settings changes nothing in the processes
+- A CPCV, deed or deposit read while a property is still buying is filed as the purchase one
+- Accounts tab per property: analysis before buying (stamp duty 0.8 %, works, expected margin), budget against real costs in 16 categories, invested, result, return and days of capital. Purchase and sale card with prices, dates, means of payment, IMT regime and financing
+- IMT resale term (CIMT art. 7 and 11, 12 months since Lei 56/2023) watched from the purchase deed, with warnings from 90 days before, and the IMT to claim back shown
+- Lettings by unit: rooms, flats, houses, parking spaces, shops, storage, alojamento local, grouped by property. Vacant units, new lease in the same unit, rent month by month. Unit costs filed with an invoice go to the accountant and to the property's accounts
+- Alojamento local: bookings, channel fees, tourist tax, occupancy by month, SIBA reminder 3 days after check-in
+- IMPIC quarterly report: purchases, sales and leases of 2,500 € or more per quarter, with missing data per transaction, Excel with the data for the IMPIC portal, mark as reported, reminder on the home screen
+- People: identification fields for anti-money laundering (kind of document, PEP, beneficial owner, source of funds, date identified). Included model: Ficha de identificação de cliente (BC/FT)
+- Reports count rents, alojamento local and the sale of each flip (and its purchase price in the same month)
+- Program in Portuguese and English
+- Checked at six screen sizes (1024x640 to 2560x1440)
