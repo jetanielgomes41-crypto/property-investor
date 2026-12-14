@@ -22,7 +22,8 @@ The menu (V1.4)
   Arquivo        Entrada (files waiting to be identified), Documentos,
                  Faturas, Contratos (register of every contract), Pessoas
   Relatórios     accounts, IMPIC report, VAT estimate
-  Definições     company, logo, folders, Word models, clause library
+  Definições     sub tabs: Empresa, Processos, Arquivo e nomes, Contratos e
+                 modelos, Programa
 The search box at the top finds a process, a unit, a person, a document, an
 invoice or a contract from any screen.
 

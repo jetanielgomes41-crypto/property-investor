@@ -37,6 +37,10 @@ header select{width:auto;background:var(--panel2);color:var(--white);border:1px 
 /* layout */
 body{display:flex;flex-direction:column}
 header,.banner,.subnav{flex:none}
+.stabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-4px 0 16px}
+.stabs button{white-space:nowrap;background:none;border:none;color:var(--glacier);font-family:var(--sub);font-weight:700;font-size:13px;padding:10px 14px 8px;cursor:pointer;border-bottom:3px solid transparent;text-transform:uppercase;letter-spacing:.5px}
+.stabs button:hover{color:var(--white)}
+.stabs button.on{color:var(--white);border-bottom-color:var(--red)}
 .subnav{display:none;gap:2px;padding:0 22px;border-bottom:1px solid var(--line);background:#0b0b0b}
 .subnav.on{display:flex}
 .subnav button{white-space:nowrap;background:none;border:none;color:var(--glacier);font-family:var(--sub);font-weight:700;font-size:13px;padding:11px 14px 9px;cursor:pointer;border-bottom:3px solid transparent;text-transform:uppercase;letter-spacing:.5px}
@@ -747,7 +751,7 @@ function masonry(box, force) {
   const cols = [document.createElement("div"), document.createElement("div")]; cols.forEach(c => { c.className = "mcol"; wrap.appendChild(c); });
   box.appendChild(wrap);
   const hs = [0, 0];
-  flat.forEach(c => { const i = hs[0] <= hs[1] ? 0 : 1; cols[i].appendChild(c); hs[i] += c.offsetHeight + 16; });
+  flat.forEach(c => { if (c.style.display === "none") { cols[0].appendChild(c); return; } const i = hs[0] <= hs[1] ? 0 : 1; cols[i].appendChild(c); hs[i] += c.offsetHeight + 16; });
   box._mz = false;
 }
 ["settingsPage", "exportPage"].forEach(id => {
@@ -3834,6 +3838,17 @@ async function makeZip() {
 
 /* ---------------------------------------------------------------- settings */
 let editCompany = null;
+/* Settings in sub tabs: every card is drawn (their fields stay reachable), only the cards of the chosen tab are shown. */
+const SET_TABS = ["company", "procs", "files", "contracts", "program"];
+let setTab = "company";
+function sg(g, html) { return String(html || "").replace('<div class="card"', `<div class="card" data-g="${g}"`); }
+function setTabShow() {
+  const box = $("settingsPage");
+  box.querySelectorAll(".card[data-g]").forEach(c => c.style.display = c.dataset.g === setTab ? "" : "none");
+  box.querySelectorAll("#stabs button").forEach(b => b.classList.toggle("on", b.dataset.g === setTab));
+  masonry(box, true);
+}
+function setTabGo(g) { setTab = g; setTabShow(); $("settingsPage").scrollTop = 0; }
 function renderSettings() {
   const s = S.settings;
   const countries = ["PT", "CH", "EU", "OTHER"];
@@ -3854,21 +3869,22 @@ function renderSettings() {
   const folder = (key, label, place) => `
     <label>${t(label)}</label><div class="pathrow"><input type="text" id="s_${key}" value="${esc(s[key] || "")}" placeholder="${esc(key === "library" ? S.library : key === "inbox" ? S.inbox : key === "export_dir" ? S.export_dir : "")}">
     <button class="btn ghost small" onclick="chooseFolder('${key}')">${t("choose")}</button>${place ? `<button class="btn ghost small" onclick="openPlace('${place}')">${t("open")}</button>` : ""}</div>`;
-  $("settingsPage").innerHTML = `
-    ${!S.companies.length ? `<div class="card" style="border-color:var(--red)"><h2>${t("setup_title")}</h2><p class="muted">${t("setup_help")}</p></div>` : ""}
-    <div class="card"><h2>${t("setup_h")}</h2>
+  if (!S.companies.length || editCompany) setTab = "company";
+  $("settingsPage").innerHTML = `<div class="stabs" id="stabs">${SET_TABS.map(g => `<button data-g="${g}" class="${g === setTab ? "on" : ""}" onclick="setTabGo('${g}')">${t("stab_" + g)}</button>`).join("")}</div>
+    ${!S.companies.length ? `<div class="card" data-g="company" style="border-color:var(--red)"><h2>${t("setup_title")}</h2><p class="muted">${t("setup_help")}</p></div>` : ""}
+    <div class="card" data-g="program"><h2>${t("setup_h")}</h2>
       <p class="muted small">${t("setup_datefmt")}: <b>${esc(fmtD(new Date().toISOString().slice(0, 10)))}</b></p>
       <button class="btn ghost small" onclick="lockNav(true); renderSetup()">${t("setup_again")}</button></div>
-    ${S.companies.length > 1 || editCompany ? `<div class="card"><h2>${t("set_companies_more")}</h2>
+    ${S.companies.length > 1 || editCompany ? `<div class="card" data-g="company"><h2>${t("set_companies_more")}</h2>
       ${S.companies.map(c => `<div class="comp"><div class="n"><b>${esc(c.name)}</b><div class="muted small">${esc(c.tax_id || "")} ${c.tax_id ? "|" : ""} ${t("country_" + c.country)} | ${esc(c.currency)} | ${c.count} ${t(c.count === 1 ? "doc1" : "docs")}</div></div>
         <button class="btn ghost small" onclick="editCo(${c.id})">${t("edit")}</button>${c.count ? "" : `<button class="btn link" onclick="delCo(${c.id})">${t("delete")}</button>`}</div>`).join("")}
       <div id="coForm">${editCompany ? compForm(editCompany) : S.companies.length ? "" : `<div class="actions"><button class="btn" onclick="editCo(0)">+ ${t("set_add_company")}</button></div>`}</div>
     </div>` : ""}
-    <div class="card"><h2>${t("set_folders")}</h2>
+    <div class="card" data-g="files"><h2>${t("set_folders")}</h2>
       ${folder("library", "set_library", "library")}${folder("inbox", "set_inbox", "inbox")}${folder("export_dir", "set_export", "export")}${folder("backup_dir", "set_backup", s.backup_dir ? "backup" : "")}
       <div class="actions"><button class="btn" onclick="saveFolders()">${t("save")}</button></div>
     </div>
-    <div class="card"><h2>${t("set_names")}</h2>
+    <div class="card" data-g="files"><h2>${t("set_names")}</h2>
       <input type="hidden" id="s_pattern" value="${esc(s.name_pattern)}">
       <label>${esc(t("set_replace"))}</label>
       <select id="s_rep" style="max-width:260px"><option value=" ">${t("sp_space")}</option><option value="-">${t("sp_dash")}</option><option value="_">${t("sp_under")}</option></select>
@@ -3878,17 +3894,19 @@ function renderSettings() {
       <div style="display:none" id="s_example"></div>
       <div class="actions"><button class="btn" onclick="saveNames()">${t("save")}</button></div>
     </div>
-    <div class="card"><h2>${t("set_filing")}</h2>
+    <div class="card" data-g="files"><h2>${t("set_filing")}</h2>
       <label class="check"><input type="checkbox" id="s_auto" ${s.auto_file !== false ? "checked" : ""}> ${t("set_auto_file")}</label>
       <div class="muted small">${t("set_auto_file_help")}</div>
       <div class="small" style="margin-top:8px">${t("set_ocr")}: <b style="color:${S.ocr === "ok" ? "#00B050" : "#FF4040"}">${S.ocr === "ok" ? t("set_ocr_ok") : t("set_ocr_no") + " (" + esc(S.ocr || "") + ")"}</b></div>
-      <h3 style="margin-top:16px">${t("ui_size")}</h3>
+      <div class="actions"><button class="btn" onclick="saveFiling()">${t("save")}</button></div>
+    </div>
+    <div class="card" data-g="program"><h2>${t("ui_size")}</h2>
       <select id="s_scale" style="max-width:260px"><option value="auto">${t("ui_size_auto")} (${Math.round(uiScale() * 100)}%)</option>
         ${[0.8, 0.9, 1, 1.1, 1.25, 1.4].map(v => `<option value="${v}" ${String(s.ui_scale) === String(v) ? "selected" : ""}>${Math.round(v * 100)}%</option>`).join("")}</select>
       <div class="muted small">${t("ui_size_help")}</div>
       <div class="actions"><button class="btn" onclick="saveFiling()">${t("save")}</button></div>
     </div>
-    <div class="card"><h2>${t("co_title")}</h2>
+    <div class="card" data-g="company"><h2>${t("co_title")}</h2>
       ${(() => { const c = s.company || {}; const miss = ["name", "nipc", "hq"].filter(k => !c[k]);
         return `<div class="small"><b>${esc(c.name || "")}</b> ${c.ami ? "| AMI " + esc(c.ami) : ""} ${c.nipc ? "| NIPC " + esc(c.nipc) : ""}</div>
         <div class="muted small">${esc([c.address, c.phone, c.email].filter(Boolean).join(" | "))}</div>
@@ -3899,14 +3917,14 @@ function renderSettings() {
       <div class="actions"><button class="btn" onclick="companyForm(false)">${t("edit")}</button>
         <button class="btn ghost" onclick="logoUpload()">${t(S.has_logo ? "logo_change" : "logo_add")}</button>
         ${S.has_logo ? `<button class="btn ghost" onclick="logoRemove()">${t("logo_remove")}</button>` : ""}</div></div>
-    ${bizCard(s)}
-    ${templatesCard(s)}
-    ${libraryCard(s)}
-    <div class="card"><h2>${t("set_custom_types")}</h2>
+    ${sg("procs", bizCard(s))}
+    ${sg("contracts", templatesCard(s))}
+    ${sg("contracts", libraryCard(s))}
+    <div class="card" data-g="procs"><h2>${t("set_custom_types")}</h2>
       ${(s.custom_types || []).length ? (s.custom_types || []).map(c => `<div class="person"><div><b>${esc(c.name)}</b> <span class="muted small">${esc(c.stage ? stageName(c.stage) : t("type_any_stage"))}</span></div>
         <button class="btn link" onclick="removeType('${c.key}')">&times;</button></div>`).join("") : `<p class="muted small">${t("set_custom_none")}</p>`}
       <div class="muted small" style="margin-top:6px">${t("set_custom_help")}</div></div>
-    <div class="card"><h2>${t("set_props")}</h2>
+    <div class="card" data-g="procs"><h2>${t("set_props")}</h2>
       <div class="grid2">
         <div><label>${t("set_alert_days")}</label><input type="number" id="s_alert" min="0" max="365" value="${esc(s.alert_days || 30)}"></div>
         <div><label>${t("set_prop_pattern")}</label><input type="text" id="s_ppat" value="${esc(s.prop_name_pattern || "{type}_{ref}_{date}")}"></div>
@@ -3922,19 +3940,19 @@ function renderSettings() {
         <div><label>${t("set_stage_tasks")}</label><textarea class="stk" data-s="${st}" rows="5">${esc((S.stage_tasks[st] || []).join("\n"))}</textarea></div></div></div>`).join("")}
       <div class="actions"><button class="btn" onclick="saveProps()">${t("save")}</button><button class="btn link" onclick="resetStages()">${t("set_stages_default")}</button></div>
     </div>
-    ${investCard(s)}
-    <div class="card" style="display:none"><h2>${t("set_online")}</h2>
+    ${sg("procs", investCard(s))}
+    <div class="card" data-g="none" style="display:none"><h2>${t("set_online")}</h2>
       <label class="check"><input type="checkbox" id="s_online" ${s.online_lookup ? "checked" : ""}> ${t("set_online_on")}</label>
       <label>${t("set_nifpt")}</label><input type="password" id="s_nifpt" value="${esc(s.nifpt_key)}">
       <div class="actions"><button class="btn" onclick="saveLookup()">${t("save")}</button></div>
     </div>
-    <div class="card"><h2>${t("set_backup_t")}</h2>
+    <div class="card" data-g="program"><h2>${t("set_backup_t")}</h2>
       <p class="muted">${t("backup_last")}: ${s.last_backup ? esc(s.last_backup.replace("T", " ")) : t("backup_never")}</p>
       <div class="actions"><button class="btn" onclick="backup()">${t("backup_now")}</button></div>
       <label class="check"><input type="checkbox" id="s_bkrem" ${s.backup_reminder !== false ? "checked" : ""} onchange="api('/api/settings', {backup_reminder: this.checked}).then(x => { S = x; loadState(); })"> ${t("backup_reminder")}</label>
       <h3>${t("set_check")}</h3><p class="muted small">${t("set_check_help")}</p><button class="btn ghost" onclick="verify()">${t("verify")}</button>
     </div>
-    <div class="card"><h2>${t("set_program")}</h2>
+    <div class="card" data-g="program"><h2>${t("set_program")}</h2>
       <p>${t("prog_in_use")}: <b>${esc(S.version || "")}</b> <span class="muted">(${esc(S.build_label || "-")})</span></p>
       <p class="muted small">${t("prog_build")}: ${esc(fmtBuild(S.program && S.program.build))}</p>
       <p class="muted small">${progUpdateLine()}</p>
@@ -3947,8 +3965,9 @@ function renderSettings() {
       <input type="file" id="updPicker" accept=".zip,application/zip,application/x-zip-compressed" style="display:none" onchange="if (this.files[0]) installUpdate(this.files[0]); this.value = ''">
       ${S.can_install && !S.installed ? `<button class="btn small" onclick="installNow()">${t("install_btn")}</button><div class="muted small" style="margin-top:6px">${esc(S.install_target)}</div>` : ""}
     </div>
-    <div class="card" style="display:none"><h2>${t("set_fonts")}</h2><p class="muted small">${t("set_fonts_help")}</p><button class="btn ghost small" onclick="openPlace('fonts')">${t("open_folder")}</button>
+    <div class="card" data-g="none" style="display:none"><h2>${t("set_fonts")}</h2><p class="muted small">${t("set_fonts_help")}</p><button class="btn ghost small" onclick="openPlace('fonts')">${t("open_folder")}</button>
       <h3>${t("set_about")}</h3><div class="muted small">${esc(S.data_dir)}</div></div>`;
+  setTabShow();
   $("s_rep").value = s.replace_char;
   $("s_flang").value = s.folder_lang || s.ui_lang || "en";
   ["s_pattern", "s_rep", "s_flang"].forEach(id => $(id).addEventListener(id === "s_pattern" ? "input" : "change", exampleName));

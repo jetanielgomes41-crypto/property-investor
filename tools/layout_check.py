@@ -294,6 +294,8 @@ async def run(shots, sizes):
                 await check("works-new-clause", "agAdd()", 900)
                 await check("contracts-after", "show('contracts')", 1200)
                 await check("files", "show('files')", 1200)
+                for g in ("company", "procs", "files", "contracts", "program"):
+                    await check("settings-" + g, f"void (() => {{ show('settings'); setTabGo('{g}'); }})()", 1000)
                 await check("search", "void (() => { show('board'); $('gQ').value = 'Rua'; gSearch(); })()", 1500)
                 await check("search-person", "void (() => { $('gQ').value = 'Ana'; gSearch(); })()", 1500)
                 await check("settings-library", "void (() => { $('gQ').value = ''; $('gRes').classList.remove('on'); show('settings'); setTimeout(libAdd, 600); })()", 1500)

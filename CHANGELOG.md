@@ -4,6 +4,12 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.4.1
+Main: Settings in sub tabs
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Definições has five sub tabs instead of one long page of cards: Empresa (company data and logo), Processos (types and references, mediator and deadlines, stages with their documents and tasks, own document types), Arquivo e nomes (folders, file names, automatic filing), Contratos e modelos (Word models and the clause library), Programa (setup, size on screen, backup and archive check, version and updates)
+- Size on screen has its own card in Programa
+
 ## V1.4.0
 Main: A simpler menu, and search from any screen
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

@@ -1858,3 +1858,7 @@ Object.assign(T.en, {tab_procs: "Properties", tab_files: "Archive", tab_inbox2: 
 Object.assign(T.pt, {cp_none: "Ainda não há contratos. Use + Escrever contrato, ou escreva-o dentro do processo, no separador Contratos."});
 Object.assign(T.en, {cp_none: "No contracts yet. Use + Write contract, or write it inside the process, in its Contracts tab."});
 Object.assign(T.pt, {ct_received: "Recebidos e arquivados"}); Object.assign(T.en, {ct_received: "Received and filed"});
+Object.assign(T.pt, {stab_company: "Empresa", stab_procs: "Processos", stab_files: "Arquivo e nomes", stab_contracts: "Contratos e modelos", stab_program: "Programa"});
+Object.assign(T.en, {stab_company: "Company", stab_procs: "Processes", stab_files: "Archive and names", stab_contracts: "Contracts and models", stab_program: "Program"});
+Object.assign(T.pt, {set_custom_help: "Crie-os em Arquivo > Entrada: escreva o nome e escolha \"Guardar como novo tipo\"."});
+Object.assign(T.en, {set_custom_help: "Make them in Archive > Inbox: type the name and choose \"Save as a new kind\"."});
