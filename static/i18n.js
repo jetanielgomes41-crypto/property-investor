@@ -1846,3 +1846,15 @@ Object.assign(T.en, {ia_import: "Import from Invoice Archive", ia_here: "From th
   ia_other_help: "On the other computer the folder is called Invoice Archive and sits in Documents. Copy the whole folder, with its _archive subfolder, to bring the dates, numbers, totals and categories too. A folder with only PDFs works as well: the files go to the inbox to be read.",
   ia_nothing: "That folder has no invoices and no Invoice Archive data.", ia_loose_q: "This folder has no Invoice Archive data, only files. Put the {n} files in the inbox to be read and filed?",
   ia_loose_done: "{n} files in the inbox.", err_ia_read: "That folder or zip could not be read.", ia_importing: "Importing {a} of {b}..."});
+// V1.4: Arquivo, search from any screen
+Object.assign(T.pt, {tab_procs: "Imóveis", tab_files: "Arquivo", tab_inbox2: "Entrada", gs_ph: "Procurar...", gs_procs: "Processos", gs_docs: "Documentos e faturas",
+  gs_none: "Nada encontrado.", ct_upload: "Juntar contrato recebido", ag_lib_help: "Cláusulas da empresa, para juntar a qualquer contrato escrito pelo programa (Da biblioteca). Também se guardam a partir do próprio contrato.",
+  ag_lib_kind: "Para", ag_lib_text: "Texto da cláusula", ag_lib_del_q: "Apagar esta cláusula da biblioteca? Os contratos já feitos não mudam.",
+  ag_libk_lease: "Arrendamento", ag_libk_end: "Revogação do arrendamento", ag_libk_cpcv: "CPCV", ag_libk_works: "Empreitada e prestação de serviços"});
+Object.assign(T.en, {tab_procs: "Properties", tab_files: "Archive", tab_inbox2: "Inbox", gs_ph: "Search...", gs_procs: "Processes", gs_docs: "Documents and invoices",
+  gs_none: "Nothing found.", ct_upload: "Add a received contract", ag_lib_help: "The company's clauses, to add to any contract the program writes (From the library). They can also be saved from the contract itself.",
+  ag_lib_kind: "For", ag_lib_text: "Clause text", ag_lib_del_q: "Delete this clause from the library? Contracts already made do not change.",
+  ag_libk_lease: "Lease", ag_libk_end: "Lease termination", ag_libk_cpcv: "CPCV", ag_libk_works: "Works and service contracts"});
+Object.assign(T.pt, {cp_none: "Ainda não há contratos. Use + Escrever contrato, ou escreva-o dentro do processo, no separador Contratos."});
+Object.assign(T.en, {cp_none: "No contracts yet. Use + Write contract, or write it inside the process, in its Contracts tab."});
+Object.assign(T.pt, {ct_received: "Recebidos e arquivados"}); Object.assign(T.en, {ct_received: "Received and filed"});

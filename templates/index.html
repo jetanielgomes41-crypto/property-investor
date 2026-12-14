@@ -36,7 +36,22 @@ nav button.on{color:var(--white);border-bottom-color:var(--red)}
 header select{width:auto;background:var(--panel2);color:var(--white);border:1px solid var(--line);padding:6px 8px;border-radius:4px}
 /* layout */
 body{display:flex;flex-direction:column}
-header,.banner{flex:none}
+header,.banner,.subnav{flex:none}
+.subnav{display:none;gap:2px;padding:0 22px;border-bottom:1px solid var(--line);background:#0b0b0b}
+.subnav.on{display:flex}
+.subnav button{white-space:nowrap;background:none;border:none;color:var(--glacier);font-family:var(--sub);font-weight:700;font-size:13px;padding:11px 14px 9px;cursor:pointer;border-bottom:3px solid transparent;text-transform:uppercase;letter-spacing:.5px}
+.subnav button:hover{color:var(--white)}
+.subnav button.on{color:var(--white);border-bottom-color:var(--red)}
+.gsearch{position:relative;flex:none}
+.gsearch input{width:220px;background:var(--panel2);color:var(--white);border:1px solid var(--line);padding:7px 10px;border-radius:4px;font-size:14px}
+.gsres{display:none;position:absolute;right:0;top:40px;width:420px;max-height:70vh;overflow:auto;background:#141414;border:1px solid #333;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.6);z-index:50;padding:6px 0}
+.gsres.on{display:block}
+.gsres h4{margin:8px 14px 4px;font-family:var(--sub);font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--glacier)}
+.gsres .gi{display:block;padding:7px 14px;cursor:pointer;color:var(--white);font-size:14px;line-height:1.3}
+.gsres .gi:hover,.gsres .gi.sel{background:#262626}
+.gsres .gi small{display:block;color:var(--glacier);font-size:12px}
+.gsres .none{padding:10px 14px;color:var(--glacier);font-size:13px}
+@media (max-width:1250px){.gsearch input{width:160px}}
 main{flex:1;min-height:0}
 .view{display:none;height:100%}
 .view.on{display:flex}
@@ -408,8 +423,8 @@ header.compact .brand>div{display:none}
 .stagecfg{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 .clgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
 .brand h1{white-space:nowrap}
-@media (max-width:1440px){nav button{padding-left:11px!important;padding-right:11px!important;letter-spacing:.3px!important}}
-@media (max-width:1250px){.brand h1{font-size:17px}nav button{font-size:12px!important;padding-left:8px!important;padding-right:8px!important}}
+
+@media (max-width:1250px){.brand h1{font-size:17px}}
 .procbar{padding:8px 12px;background:#140000;border-bottom:1px solid #400;font-size:13.5px}
 @media (max-width:1100px){.pgrid{grid-template-columns:1fr}}
 /* V2.1 review screen */
@@ -475,19 +490,23 @@ table.bud td{padding-top:3px;padding-bottom:3px}
   <div class="brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 9 29v4h5v21h14V40h8v14h14V33h5v-4z" fill="#FFFFFF"/><rect x="18" y="35" width="7" height="7" rx="1" fill="#B8B8B8"/><rect x="39" y="35" width="7" height="7" rx="1" fill="#B8B8B8"/><path d="M35 22 43 14 48 17 56 9" fill="none" stroke="#000" stroke-width="6" stroke-linejoin="round"/><path d="M35 22 43 14 48 17 56 9" fill="none" stroke="#FF0000" stroke-width="3.5" stroke-linejoin="round"/><path d="M59 5.5 51 7 57.5 13.5z" fill="#FF0000"/></svg><div><h1>Property Investor <span id="verLbl" class="ver"></span></h1><small><span data-t="by">by Eiger Visuals</span><span id="buildLbl"></span></small></div></div>
   <nav>
     <button data-v="board" class="on"><span data-t="tab_procs">Processes</span><span id="alertCount" style="display:none"></span></button>
-    <button data-v="queue"><span data-t="tab_queue">To identify</span><span class="badge" id="inboxCount"></span></button>
-    <button data-v="archive"><span data-t="tab_docs">Documents</span></button>
-    <button data-v="contracts"><span data-t="contracts">Contracts</span></button>
-    <button data-v="invoices"><span data-t="invoices">Invoices</span></button>
     <button data-v="rentals"><span data-t="rentals">Rentals</span><span class="badge" id="rentCount"></span></button>
+    <button data-v="files"><span data-t="tab_files">Archive</span><span class="badge" id="inboxCount"></span></button>
     <button data-v="reports"><span data-t="reports">Reports</span></button>
-    <button data-v="people"><span data-t="tab_people">People</span></button>
     <button data-v="settings"><span data-t="tab_settings">Settings</span></button>
   </nav>
+  <div class="gsearch"><input type="text" id="gQ" autocomplete="off" data-tp="gs_ph" placeholder="Search"><div class="gsres" id="gRes"></div></div>
   <select id="userSel" title="" style="width:auto;margin-right:8px;display:none"></select>
   <select id="lang"><option value="en">EN</option><option value="pt">PT</option></select>
 </header>
 <div class="banner" id="banner"></div>
+<div class="subnav" id="subnav">
+  <button data-s="queue"><span data-t="tab_inbox2">Inbox</span><span class="badge" id="inboxCount2"></span></button>
+  <button data-s="archive"><span data-t="tab_docs">Documents</span></button>
+  <button data-s="invoices"><span data-t="invoices">Invoices</span></button>
+  <button data-s="contracts"><span data-t="contracts">Contracts</span></button>
+  <button data-s="people"><span data-t="tab_people">People</span></button>
+</div>
 <main>
   <!-- INBOX -->
   <section class="view" id="v-inbox">
@@ -796,14 +815,22 @@ function applyT() {
 
 /* ---------------------------------------------------------------- navigation */
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.v));
+document.querySelectorAll("#subnav button").forEach(b => b.onclick = () => show(b.dataset.s));
 let curView = "board";
+const ARQ = ["queue", "archive", "invoices", "contracts", "people"];
+let lastArq = "";
 function show(v) {
   curView = v;
   if (v === "sort" || v === "orph") { openQueue(v === "sort" ? sortPid : "none"); return; }
+  if (v === "files") { show(lastArq || "queue"); return; }
   const tab = {proc: "board", closed: "board", personpage: "people", inbox: "queue", tmpl: "settings", contract: ctr.pid ? "board" : "contracts", agreement: AG && AG.back && AG.back.rid ? "rentals" : AG && AG.back && AG.back.pid ? "board" : "contracts", export: "invoices", rental: "rentals"}[v] || v;
   if (v === "closed") { boardClosed = true; v = "board"; }
   curView = v;
-  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === tab));
+  const arq = ARQ.includes(tab);                 // Arquivo: the inbox, documents, invoices, contracts and people, one sub tab each
+  if (arq) lastArq = tab;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === (arq ? "files" : tab)));
+  $("subnav").classList.toggle("on", arq);
+  document.querySelectorAll("#subnav button").forEach(b => b.classList.toggle("on", b.dataset.s === tab));
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   if (v === "archive") { fillFilters().then(loadDocs); }
   if (v === "board") renderBoard();
@@ -1242,7 +1269,7 @@ async function loadInboxNow() {
   const newOrder = sortFiles(j.files.map(i => i.file).filter(passFilter));
   if (newOrder.join("\n") !== order.join("\n")) changed = true;
   order = newOrder;
-  $("inboxCount").textContent = queueFiles("").length || "";
+  $("inboxCount").textContent = $("inboxCount2").textContent = queueFiles("").length || "";
   if (changed && !filing && !editingInbox()) { if (!rows[selFile]) selFile = order[0] || null; renderInbox(); }
   if (changed && !filing && !sortDrag && $("v-sort").classList.contains("on")) renderSort();
   if (changed && $("v-board").classList.contains("on")) renderBoard();
@@ -2175,7 +2202,7 @@ function renderBoard() {
   const none = !list.length;
   $("boardEmpty").style.display = none ? "" : "none";
   $("boardEmpty").textContent = none ? t(q ? "procs_none_q" : boardClosed ? "closed_none" : "board_empty") : "";
-  $("inboxCount").textContent = queueFiles("").length || "";
+  $("inboxCount").textContent = $("inboxCount2").textContent = queueFiles("").length || "";
 }
 $("bOpen").onclick = () => { boardClosed = false; renderBoard(); };
 $("bClosed").onclick = () => { boardClosed = true; renderBoard(); };
@@ -2281,13 +2308,16 @@ function renderProc() {
     const Tall = S.settings.templates || [], T = Tall.filter(x => tmplFits(x, p)), hidden = Tall.length - T.length, made = propData.contracts || [];
     main = `<div class="card"><div class="chead"><h2>${t("tab_contracts")}</h2>
 </div>
-      <h3>${t("ag_write")}</h3><div class="agquick">${agKindsFor(p.business).map(k => `<button class="btn ghost small" ${open ? "" : "disabled"} onclick="agStart('${k}', {pid: ${p.id}})">${t("agk_" + k)}</button>`).join("")}</div>
+      <h3>${t("ag_write")}</h3><div class="agquick">${open ? `<button class="btn small" onclick="addDocsFor(${p.id})">+ ${t("ct_upload")}</button>` : ""}${agKindsFor(p.business).map(k => `<button class="btn ghost small" ${open ? "" : "disabled"} onclick="agStart('${k}', {pid: ${p.id}})">${t("agk_" + k)}</button>`).join("")}</div>
       <h3>${t("ct_new")}</h3>
       ${T.length ? T.map(x => `<div class="tmpl"><div style="flex:1"><b>${esc(x.name)}</b> <span class="muted small">${esc(propTypeName(x.doc_type))}</span>
           ${x.checked ? "" : ` <span class="state soon">${t("tp_to_check")}</span>`}</div>
         ${open ? `<button class="btn small" onclick="openContract(${p.id}, '${x.id}')">${t("ct_fill")}</button>` : ""}</div>`).join("")
         : `<p class="muted small">${t("ct_no_templates")}</p>`}
       ${hidden ? `<p class="muted small">${t("ct_hidden").replace("{n}", hidden).replace("{b}", esc(bizName(p.business)))}</p>` : ""}
+      ${(() => { const madeIds = new Set(made.map(c => c.doc_id)), rec = (propData.docs || []).filter(d => /^(contrato|cpcv|revogacao|promessa|aditamento)/.test(d.doc_type || "") && !madeIds.has(d.id));
+        return rec.length ? `<h3>${t("ct_received")}</h3><table><tbody>${rec.map(d => `<tr class="r" onclick="previewDoc(${d.id})"><td><b>${esc(propTypeName(d.doc_type))}</b></td>
+          <td class="muted small">${esc(d.party_name || d.provider_name || "")}</td><td class="muted small">${esc(fmtD(d.doc_date || ""))}</td></tr>`).join("")}</tbody></table>` : ""; })()}
       <h3>${t("ct_made")}</h3>
       ${made.length ? `<table><tbody>${made.map(c => `<tr class="r" onclick="${c.doc_id ? `previewDoc(${c.doc_id})` : `viewContract(${c.id})`}"><td>${c.number ? `<b>${ctrNo(c)}</b>` : ""}</td>
           <td>${esc(c.template_name)}</td><td class="muted small">${esc(c.parties || "")}</td><td class="muted small">${esc(fmtD((c.created || "").slice(0, 10)))}</td></tr>`).join("")}</tbody></table>`
@@ -3871,6 +3901,7 @@ function renderSettings() {
         ${S.has_logo ? `<button class="btn ghost" onclick="logoRemove()">${t("logo_remove")}</button>` : ""}</div></div>
     ${bizCard(s)}
     ${templatesCard(s)}
+    ${libraryCard(s)}
     <div class="card"><h2>${t("set_custom_types")}</h2>
       ${(s.custom_types || []).length ? (s.custom_types || []).map(c => `<div class="person"><div><b>${esc(c.name)}</b> <span class="muted small">${esc(c.stage ? stageName(c.stage) : t("type_any_stage"))}</span></div>
         <button class="btn link" onclick="removeType('${c.key}')">&times;</button></div>`).join("") : `<p class="muted small">${t("set_custom_none")}</p>`}
@@ -4888,6 +4919,74 @@ async function agGenerate() {
     else { show("contracts"); setTimeout(() => viewContract(r.contract_id), 600); }
   } catch (e) { fail(e); }
 }
+
+/* ---------------------------------------------------------------- clause library in Settings */
+function libraryCard(s) {
+  const lib = s.clause_library || [];
+  const kinds = ["lease", "end", "cpcv", "works"];
+  return `<div class="card"><h2>${t("ag_lib_title")}</h2>
+    <p class="muted small">${t("ag_lib_help")}</p>
+    ${kinds.map(k => { const xs = lib.filter(c => c.kind === k); return xs.length ? `<h3>${t("ag_libk_" + k)}</h3>` + xs.map(c => `<div class="person"><div style="min-width:0"><b>${esc(c.title)}</b>
+      <div class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.text || "")}</div></div>
+      <button class="btn link" onclick="libDel('${esc(c.id)}')">&times;</button></div>`).join("") : ""; }).join("") || `<p class="muted small">${t("ag_lib_empty")}</p>`}
+    <div class="actions" style="margin-top:8px"><button class="btn ghost" onclick="libAdd()">+ ${t("ag_new_clause")}</button></div></div>`;
+}
+function libAdd() {
+  modal(`<h2>${t("ag_new_clause")}</h2>
+    <label>${t("ag_lib_kind")}</label><select id="lb_k">${["lease", "end", "cpcv", "works"].map(k => `<option value="${k}">${t("ag_libk_" + k)}</option>`).join("")}</select>
+    <label>${t("ag_cl_title")}</label><input type="text" id="lb_t">
+    <label>${t("ag_lib_text")}</label><textarea id="lb_x" rows="7"></textarea>
+    <p class="muted small">${t("ag_markers")}</p>
+    <div class="actions"><button class="btn" id="lb_ok">${t("save")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button><span class="status bad" id="lb_err"></span></div>`, "wide");
+  $("lb_ok").onclick = async () => {
+    try { await api("/api/agreements/library", {kind: $("lb_k").value, title: $("lb_t").value, text: $("lb_x").value});
+      closeModal(); toast(t("ag_lib_saved")); await loadState(); renderSettings(); AGSPEC = null; } catch (e) { $("lb_err").textContent = t(e.message); }
+  };
+}
+async function libDel(id) {
+  if (!await confirmBox(t("ag_lib_del_q"), t("remove"))) return;
+  try { await api("/api/agreements/library/" + encodeURIComponent(id), undefined, "DELETE"); await loadState(); renderSettings(); AGSPEC = null; } catch (e) { fail(e); }
+}
+
+/* ---------------------------------------------------------------- search from any screen
+   Processes, units, people, documents and invoices, and contracts: type a name, an address, a tax number, a number. */
+let gsTm = null, gsSeq = 0, gsItems = [];
+async function gSearch() {
+  const raw = $("gQ").value.trim(), q = plainTxt(raw), seq = ++gsSeq, box = $("gRes");
+  if (q.length < 2) { box.classList.remove("on"); return; }
+  const has = (...xs) => plainTxt(xs.filter(Boolean).join(" ")).includes(q);
+  const groups = [];
+  const P = (S.properties || []).filter(p => has(p.ref, p.address, p.place, p.artigo, p.descricao)).slice(0, 6);
+  if (P.length) groups.push([t("gs_procs"), P.map(p => ({t: p.ref, s: [p.address, p.place].filter(Boolean).join(", "), go: () => openProc(p.id)}))]);
+  const U = (S.rentals_brief || []).filter(u => has(u.unit_name, u.tenant, u.address, u.ref)).slice(0, 6);
+  if (U.length) groups.push([t("rentals"), U.map(u => ({t: u.unit_name || u.ref, s: [u.tenant, u.address].filter(Boolean).join(" | "), go: () => openRental(u.id)}))]);
+  let ppl = [], docs = [], ctrs = [];
+  try { [ppl, docs, ctrs] = await Promise.all([api("/api/people?q=" + encodeURIComponent(raw)), api("/api/docs?q=" + encodeURIComponent(raw)), api("/api/contracts")]); } catch (e) {}
+  if (seq !== gsSeq) return;
+  ppl = (ppl || []).filter(x => has(x.name, x.tax, x.email, x.phone)).slice(0, 6);
+  if (ppl.length) groups.push([t("tab_people"), ppl.map(x => ({t: x.name, s: [x.tax, x.email].filter(Boolean).join(" | "), go: () => openPerson(x.id)}))]);
+  const D = (docs || []).slice(0, 8);
+  if (D.length) groups.push([t("gs_docs"), D.map(d => ({t: d.party_name || propTypeName(d.doc_type) || d.name || "", s: [propTypeName(d.doc_type), d.number, fmtD(d.doc_date), d.prop_ref].filter(Boolean).join(" | "), go: () => previewDoc(d.id)}))]);
+  const C = (ctrs || []).filter(c => has(ctrNo(c), c.template_name, c.parties, c.ref, c.title)).slice(0, 6);
+  if (C.length) groups.push([t("contracts"), C.map(c => ({t: ctrNo(c) + " " + (c.template_name || ""), s: [c.parties, c.ref].filter(Boolean).join(" | "), go: () => c.doc_id ? previewDoc(c.doc_id) : viewContract(c.id)}))]);
+  gsItems = groups.flatMap(g => g[1]);
+  let i = 0;
+  box.innerHTML = groups.length ? groups.map(([h, xs]) => `<h4>${esc(h)}</h4>` + xs.map(x => `<div class="gi" data-i="${i++}">${esc(x.t)}${x.s ? `<small>${esc(x.s)}</small>` : ""}</div>`).join("")).join("")
+    : `<div class="none">${t("gs_none")}</div>`;
+  box.classList.add("on");
+  box.querySelectorAll(".gi").forEach(el => el.onmousedown = e => { e.preventDefault(); gsGo(+el.dataset.i); });
+}
+function gsGo(i) { const x = gsItems[i]; if (!x) return; $("gRes").classList.remove("on"); $("gQ").blur(); x.go(); }
+$("gQ").addEventListener("input", () => { clearTimeout(gsTm); gsTm = setTimeout(gSearch, 220); });
+$("gQ").addEventListener("focus", () => { if ($("gQ").value.trim().length > 1) gSearch(); });
+$("gQ").addEventListener("blur", () => setTimeout(() => $("gRes").classList.remove("on"), 150));
+$("gQ").addEventListener("keydown", e => {
+  const els = [...$("gRes").querySelectorAll(".gi")], cur = els.findIndex(x => x.classList.contains("sel"));
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = els.length ? (cur + (e.key === "ArrowDown" ? 1 : -1) + els.length) % els.length : -1;
+    els.forEach((x, k) => x.classList.toggle("sel", k === n)); if (els[n]) els[n].scrollIntoView({block: "nearest"}); }
+  if (e.key === "Enter") { e.preventDefault(); gsGo(cur >= 0 ? +els[cur].dataset.i : 0); }
+  if (e.key === "Escape") { $("gQ").value = ""; $("gRes").classList.remove("on"); $("gQ").blur(); }
+});
 function makeDocPick() {
   const tps = (S.settings.templates || []).filter(x => x.checked !== false);
   if (!tps.length) { toast(t("md_no_models"), true); show("settings"); return; }

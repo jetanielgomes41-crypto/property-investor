@@ -15,6 +15,17 @@ here, so the company holds its own complete record of every property.
 
 Built from Property Archive V4.1.1 (the program for mediation companies).
 
+The menu (V1.4)
+  Imóveis        the processes; each opens with its stages and its own tabs
+                 (photos and videos, identification, accounts, contracts)
+  Arrendamentos  the units: rooms, flats, parking, alojamento local, rents due
+  Arquivo        Entrada (files waiting to be identified), Documentos,
+                 Faturas, Contratos (register of every contract), Pessoas
+  Relatórios     accounts, IMPIC report, VAT estimate
+  Definições     company, logo, folders, Word models, clause library
+The search box at the top finds a process, a unit, a person, a document, an
+invoice or a contract from any screen.
+
 
 GETTING THE PROGRAM
 The programs are built on GitHub every time the files here change.

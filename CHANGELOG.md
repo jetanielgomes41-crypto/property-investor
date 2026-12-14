@@ -4,7 +4,16 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
-## V1.3.0
+## V1.4.0
+Main: A simpler menu, and search from any screen
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- The top menu has five tabs instead of nine: Imóveis, Arrendamentos, Arquivo, Relatórios, Definições
+- Arquivo holds what used to be four tabs, as sub tabs: Entrada (the files to identify, with its count on the Arquivo tab), Documentos, Faturas, Contratos (the register of every contract) and Pessoas. It opens on the sub tab used last
+- Search box at the top of every screen: processes, units, people, documents, invoices and contracts, by name, address, tax number or number. Arrows and Enter to open
+- Each process's Contratos tab: "Juntar contrato recebido" to add the contract the mediator or the lawyer sent, and a list of the contracts received and filed in the process next to the ones the program wrote
+- Definições: the clause library, to add and delete the company's own clauses for leases, terminations, CPCV and works contracts
+- Tested as a user through every screen (new process, files to the inbox, people, units, invoices, accountant export, reports, IMPIC, tasks, notes, contracts) with no errors; checked at six screen sizes
+
 Main: Import from Invoice Archive on another computer
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
 - Faturas > Importar do Invoice Archive now offers three ways: the Invoice Archive of this computer, a folder copied from another computer (USB stick, external drive, shared folder) or a zip of that folder
