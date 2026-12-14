@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -2591,15 +2591,59 @@ def reports_xlsx():
 
 @app.route("/api/import-ia")
 def import_ia_preview():
-    return jsonify(core.ia_preview())
+    try:
+        return jsonify(core.ia_preview(request.args.get("path") or ""))
+    except (OSError, ValueError) as e:
+        return err("err_ia_read", detail=str(e))
 
 
 @app.route("/api/import-ia", methods=["POST"])
 def import_ia_start():
     try:
-        return jsonify(core.import_ia())
+        return jsonify(core.import_ia((request.get_json(silent=True) or {}).get("path") or ""))
     except ValueError as e:
         return err(str(e))
+
+
+@app.route("/api/import-ia/loose", methods=["POST"])
+def import_ia_loose():
+    """A folder or zip without Invoice Archive's data: its PDFs and pictures go to the inbox to be read and filed,
+    with the folders they came from as a hint (the same as dropping the folder on the window)."""
+    files, base = core.loose_files((request.get_json(silent=True) or {}).get("path") or "")
+    d = core.inbox_dir()
+    os.makedirs(d, exist_ok=True)
+    n = 0
+    for src in files:
+        name = os.path.basename(src)
+        stem, ext = os.path.splitext(core.clean_part(name, " ") or "scan.pdf")
+        dest = core.unique_path(d, stem, ext.lower())
+        try:
+            shutil.copyfile(src, dest)
+        except OSError:
+            continue
+        rel = os.path.relpath(os.path.dirname(src), base).replace("\\", "/")
+        if rel and rel != ".":
+            path_hint[os.path.basename(dest)] = rel
+        n += 1
+    return jsonify(copied=n)
+
+
+@app.route("/api/pick-zip", methods=["POST"])
+def pick_zip():
+    w = WINDOW["w"]
+    if not w:
+        return jsonify(cancelled=True, reason="no_window")
+    import webview
+    try:
+        r = w.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=False, file_types=("Zip (*.zip)",))
+    except Exception:
+        try:
+            r = w.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=False)
+        except Exception as e:
+            return jsonify(cancelled=True, reason=repr(e))
+    if not r:
+        return jsonify(cancelled=True)
+    return jsonify(path=r[0] if isinstance(r, (list, tuple)) else r)
 
 
 @app.route("/api/import-ia/job")

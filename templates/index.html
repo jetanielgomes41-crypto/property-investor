@@ -4187,13 +4187,12 @@ async function renderInvoices() {
   if (!IV) { const d = new Date(); IV = {year: d.getFullYear(), month: d.getMonth() + 1, kind: "", pid: "", q: ""}; }
   const [a, b] = ivPeriod();
   let r; try { r = await api(`/api/invoices?from=${a}&to=${b}&kind=${IV.kind}&pid=${IV.pid}&q=${encodeURIComponent(IV.q)}`); } catch (e) { fail(e); return; }
-  let ia = {}; try { ia = await api("/api/import-ia"); } catch (e) {}
   const T = r.totals, list = r.invoices;
   const P = (S.properties || []).slice().sort((x, y) => x.ref.localeCompare(y.ref, undefined, {numeric: true}));
   $("invoicesPage").innerHTML = `<div class="card"><div class="chead"><h2>${t("invoices")} <span class="muted">${list.length}</span></h2>
       <span><button class="btn" onclick="addDocsAs(null, 'despesa')">+ ${t("inv_add")}</button>
       <button class="btn ghost" onclick="show('export')">${t("inv_to_accountant")}</button>
-      ${ia.found ? `<button class="btn ghost" onclick="iaImport(${ia.count})">${t("ia_import")}</button>` : ""}</span></div>
+      <button class="btn ghost" onclick="iaOpen()">${t("ia_import")}</button></span></div>
     <div class="filters" style="margin-bottom:10px">
       <select id="ivY" style="width:auto">${yearOpts(IV.year)}</select><select id="ivM" style="width:auto">${periodOpts(IV.month)}</select>
       <select id="ivK" style="width:auto"><option value="">${t("inv_all_kinds")}</option><option value="income" ${IV.kind === "income" ? "selected" : ""}>${t("income")}</option><option value="expense" ${IV.kind === "expense" ? "selected" : ""}>${t("expense")}</option></select>
@@ -4237,9 +4236,33 @@ function invEdit(id) {
       closeModal(); toast(t("saved")); await loadState(); renderInvoices(); } catch (e) { $("ie_err").textContent = t(e.message); }
   };
 }
-async function iaImport(n) {
+/* Bring the invoices of Invoice Archive: from this computer, or from another one as a copied folder or a zip of it.
+   A folder without Invoice Archive's data (loose PDFs) goes to the inbox to be read and filed. */
+async function iaOpen() {
+  let here = {}; try { here = await api("/api/import-ia"); } catch (e) {}
+  modal(`<h2>${t("ia_import")}</h2>
+    <div class="agpick" style="grid-template-columns:minmax(0,1fr)">
+      ${here.found ? `<div class="agopt" role="button" tabindex="0" onclick="closeModal();iaImport(${here.count}, '')"><b>${t("ia_here")}</b>
+        <span class="muted small">${t("ia_here_h").replace("{n}", here.count)}</span></div>` : `<div class="agopt" style="cursor:default;opacity:.6"><b>${t("ia_here")}</b><span class="muted small">${t("err_ia_none")}</span></div>`}
+      <div class="agopt" role="button" tabindex="0" onclick="iaPick('folder')"><b>${t("ia_folder")}</b><span class="muted small">${t("ia_folder_h")}</span></div>
+      <div class="agopt" role="button" tabindex="0" onclick="iaPick('zip')"><b>${t("ia_zip")}</b><span class="muted small">${t("ia_zip_h")}</span></div>
+    </div>
+    <p class="muted small">${t("ia_other_help")}</p>
+    <div class="actions"><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button></div>`);
+}
+async function iaPick(kind) {
+  let r; try { r = await api(kind === "zip" ? "/api/pick-zip" : "/api/pick-folder", {}); } catch (e) { fail(e); return; }
+  if (!r || !r.path) return;
+  let p; try { p = await api("/api/import-ia?path=" + encodeURIComponent(r.path)); } catch (e) { fail(e); return; }
+  closeModal();
+  if (p.found) return iaImport(p.count, r.path);
+  if (!p.loose) { toast(t("ia_nothing"), true); return; }
+  if (!await confirmBox(t("ia_loose_q").replace("{n}", p.loose), t("ia_import"))) return;
+  try { const x = await api("/api/import-ia/loose", {path: r.path}); toast(t("ia_loose_done").replace("{n}", x.copied)); await loadState(); show("inbox"); } catch (e) { fail(e); }
+}
+async function iaImport(n, path) {
   if (!await confirmBox(t("ia_import_q").replace("{n}", n), t("ia_import"))) return;
-  try { await api("/api/import-ia", {}); } catch (e) { fail(e); return; }
+  try { await api("/api/import-ia", {path: path || ""}); } catch (e) { fail(e); return; }
   const tick = async () => { const j = await api("/api/import-ia/job");
     if (j.running) { toast(t("ia_importing").replace("{a}", j.done).replace("{b}", j.total)); setTimeout(tick, 800); return; }
     toast(t("ia_imported").replace("{n}", j.added).replace("{d}", j.dups) + ((j.errors || []).length ? " | " + j.errors.length + " " + t("ia_errors") : ""), !!(j.errors || []).length);

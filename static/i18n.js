@@ -1832,3 +1832,17 @@ Object.assign(T.en, {ag_write: "Write contract", ag_cpcv: "Promissory contract (
   w_cpcv_410: "CPCV signatures must be certified in person by a notary, lawyer or solicitor (CC art. 410(3)).",
   w_cpcv_over: "Deposit and extra deposit are above the price.", w_cpcv_spouse: "The seller is married: check the property regime and whether the spouse must also sign.",
   w_end_back: "The deposit to return is more than the deposit received."});
+
+// import from Invoice Archive on another computer
+Object.assign(T.pt, {ia_import: "Importar do Invoice Archive", ia_here: "Deste computador", ia_here_h: "O Invoice Archive instalado aqui: {n} faturas, com os dados de cada uma.",
+  ia_folder: "De uma pasta", ia_folder_h: "A pasta Invoice Archive copiada do outro computador (pen, disco externo, pasta partilhada).",
+  ia_zip: "De um zip", ia_zip_h: "Um zip da pasta Invoice Archive do outro computador.",
+  ia_other_help: "No outro computador, a pasta chama-se Invoice Archive e está em Documentos. Copie a pasta inteira, com a subpasta _archive, para trazer também as datas, os números, os totais e as categorias. Uma pasta só com PDFs também serve: os ficheiros vão para Por identificar para serem lidos.",
+  ia_nothing: "Nessa pasta não há faturas nem dados do Invoice Archive.", ia_loose_q: "Esta pasta não tem os dados do Invoice Archive, só ficheiros. Pôr os {n} ficheiros em Por identificar para serem lidos e arquivados?",
+  ia_loose_done: "{n} ficheiros em Por identificar.", err_ia_read: "Não foi possível ler essa pasta ou esse zip.", ia_importing: "A importar {a} de {b}..."});
+Object.assign(T.en, {ia_import: "Import from Invoice Archive", ia_here: "From this computer", ia_here_h: "The Invoice Archive installed here: {n} invoices, with the data of each one.",
+  ia_folder: "From a folder", ia_folder_h: "The Invoice Archive folder copied from the other computer (USB stick, external drive, shared folder).",
+  ia_zip: "From a zip", ia_zip_h: "A zip of the Invoice Archive folder of the other computer.",
+  ia_other_help: "On the other computer the folder is called Invoice Archive and sits in Documents. Copy the whole folder, with its _archive subfolder, to bring the dates, numbers, totals and categories too. A folder with only PDFs works as well: the files go to the inbox to be read.",
+  ia_nothing: "That folder has no invoices and no Invoice Archive data.", ia_loose_q: "This folder has no Invoice Archive data, only files. Put the {n} files in the inbox to be read and filed?",
+  ia_loose_done: "{n} files in the inbox.", err_ia_read: "That folder or zip could not be read.", ia_importing: "Importing {a} of {b}..."});

@@ -4,6 +4,13 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.3.0
+Main: Import from Invoice Archive on another computer
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Faturas > Importar do Invoice Archive now offers three ways: the Invoice Archive of this computer, a folder copied from another computer (USB stick, external drive, shared folder) or a zip of that folder
+- Each invoice comes with its data (date, number, supplier or client and tax number, total, VAT, category, paid) and is filed in the accountant's tree and the supplier or client tree. Invoice Archive is only read, never changed. Invoices already here are skipped, so importing twice adds nothing
+- A folder or zip without Invoice Archive's data (only PDFs or pictures) is not refused: its files go to the inbox to be read and filed, with the folders they came from as a hint
+
 ## V1.2.0
 Main: The contracts each process needs, clauses never cut, logo on every document
 Install: Full install (Windows Setup file or FULL zip, Mac FULL zip). It adds a new program file, so an Update file is not enough

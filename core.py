@@ -3983,9 +3983,63 @@ def ia_library():
     return lib if os.path.isfile(os.path.join(lib, "_archive", "archive.db")) else ""
 
 
-def ia_preview():
-    lib = ia_library()
+def ia_find(path=""):
+    """The Invoice Archive to read: the one on this computer, or one brought from another computer as a folder (copied
+    to a pen or a shared drive) or as a zip of that folder. Returns the folder that holds _archive/archive.db, or ''."""
+    if not path:
+        return ia_library()
+    path = os.path.abspath(os.path.expanduser(path))
+    if os.path.isfile(path) and path.lower().endswith(".zip"):
+        import zipfile
+        dest = os.path.join(APP_DIR, "data", "tmp", "ia_zip")
+        shutil.rmtree(dest, ignore_errors=True)
+        os.makedirs(dest, exist_ok=True)
+        with zipfile.ZipFile(path) as z:
+            for m in z.infolist():
+                target = os.path.abspath(os.path.join(dest, m.filename))
+                if not target.startswith(os.path.abspath(dest) + os.sep):
+                    continue                              # never write outside the temporary folder
+                if m.is_dir():
+                    os.makedirs(target, exist_ok=True)
+                else:
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    with z.open(m) as src, open(target, "wb") as out:
+                        shutil.copyfileobj(src, out)
+        path = dest
+    if not os.path.isdir(path):
+        return ""
+    base = path.rstrip(os.sep)
+    for r, dirs, files in os.walk(base):
+        if r[len(base):].count(os.sep) > 4:
+            dirs[:] = []
+            continue
+        dirs[:] = [x for x in dirs if not x.startswith(".")]
+        if os.path.basename(r) == "_archive" and "archive.db" in files:
+            return os.path.dirname(r)
+    return ""
+
+
+def loose_files(path):
+    """Invoices in a folder that is not an Invoice Archive (or a zip of it): every PDF or picture in it, any depth."""
+    path = os.path.abspath(os.path.expanduser(path or ""))
+    if os.path.isfile(path) and path.lower().endswith(".zip"):
+        path = os.path.join(APP_DIR, "data", "tmp", "ia_zip")       # already unpacked by ia_find
+    out = []
+    if os.path.isdir(path):
+        for r, dirs, files in os.walk(path):
+            dirs[:] = [x for x in dirs if not x.startswith((".", "_archive"))]
+            for f in files:
+                if f.lower().endswith(FILE_TYPES) and not f.startswith("."):
+                    out.append(os.path.join(r, f))
+    return sorted(out), path
+
+
+def ia_preview(path=""):
+    lib = ia_find(path)
     if not lib:
+        if path:
+            files, _ = loose_files(path)
+            return {"found": False, "path": path, "loose": len(files)}
         return {"found": False}
     import sqlite3
     c = sqlite3.connect(os.path.join(lib, "_archive", "archive.db"))
@@ -3993,13 +4047,14 @@ def ia_preview():
         n = c.execute("SELECT COUNT(*) FROM documents WHERE removed=0").fetchone()[0]
     finally:
         c.close()
-    return {"found": True, "library": lib, "count": n}
+    return {"found": True, "library": lib, "count": n, "path": path}
 
 
-def import_ia():
+def import_ia(path=""):
     """Copies every invoice of Invoice Archive into this archive, filed the same way (accountant's tree, supplier or
-    client tree). Invoice Archive itself is only read, never changed. An invoice already here is skipped."""
-    lib = ia_library()
+    client tree), with its data (date, number, supplier or client, total, VAT, category, paid). Invoice Archive itself is
+    only read, never changed. An invoice already here is skipped, so running it twice adds nothing."""
+    lib = ia_find(path)
     if not lib:
         raise ValueError("err_ia_none")
     if IMPORT_JOB.get("running"):
