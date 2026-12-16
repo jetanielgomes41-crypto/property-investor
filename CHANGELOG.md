@@ -4,6 +4,12 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.5.2
+Main: Suppliers you can edit, and zoom in Entrada
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Arquivo > Fornecedores: every supplier and client of the invoices, with tax number, legal name, how many invoices, their total and the last date. Click one to change its name, legal name or tax number, and, if you want, in the invoices already filed too (their file names stay). The name chosen here is used for every new invoice with the same tax number. "Ver faturas" opens all of their invoices, from every year
+- Zoom in the large preview of Entrada: double click zooms in where you click (double click again: whole page), Ctrl + wheel or a pinch zooms step by step, drag moves the page, and the buttons at the top (minus, plus, whole page) do the same. The full editor opens with "Todos os campos" or a double click on a small preview at the bottom
+
 ## V1.5.1
 Main: Entrada shows invoices as invoices again
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

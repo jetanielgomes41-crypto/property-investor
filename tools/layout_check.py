@@ -294,6 +294,8 @@ async def run(shots, sizes):
                 await check("works-new-clause", "agAdd()", 900)
                 await check("contracts-after", "show('contracts')", 1200)
                 await check("files", "show('files')", 1200)
+                await check("parties", "show('parties')", 1200)
+                await check("queue-zoom", "void (async () => { show('queue'); await new Promise(r => setTimeout(r, 900)); qZoom(2.2); })()", 1800)
                 await check("invoices-any-year", "void (async () => { show('invoices'); IV.year = 'any'; await renderInvoices(); })()", 1500)
                 await check("invoices-picked", "void (async () => { const l = window._ivList || []; if (l.length) await api('/api/invoices/picked', {add: l.slice(0, 2).map(d => d.id)}); renderInvoices(); })()", 1500)
                 await check("req-open", "reqOpen()", 800)

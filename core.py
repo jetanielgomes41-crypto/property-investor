@@ -5902,3 +5902,81 @@ def request_reply(tok, sent_ids, names):
     bio = io.BytesIO()
     wb.save(bio)
     return bio.getvalue(), clean_part(out_name, " ") or "Lista.xlsx"
+
+
+# ---------------------------------------------------------------- suppliers and clients (V1.5.1)
+def _party_key(tax, name):
+    t = normalize_tax(tax or "")
+    return ("T" + t["key"]) if t else ("N" + plain(name or "").strip())
+
+
+def parties_list():
+    """Every supplier and client of the invoices: name, tax number, legal name, how many invoices, their total and
+    the last date. Grouped by tax number (or by name when there is none)."""
+    con = db()
+    try:
+        docs = rows(con.execute("SELECT id, kind, party_tax, party_name, total, doc_date FROM documents WHERE removed=0 AND family='invoice'"))
+        sup = {r["tax_key"]: r for r in rows(con.execute("SELECT * FROM suppliers"))}
+    finally:
+        con.close()
+    out = {}
+    for d in docs:
+        k = _party_key(d.get("party_tax"), d.get("party_name"))
+        if k == "N":
+            continue
+        g = out.setdefault(k, {"key": k, "tax": "", "names": {}, "count": 0, "total": 0.0, "last": "", "kinds": set()})
+        t = normalize_tax(d.get("party_tax") or "")
+        if t:
+            g["tax"] = t["display"]
+        nm = (d.get("party_name") or "").strip()
+        if nm:
+            g["names"][nm] = g["names"].get(nm, 0) + 1
+        g["count"] += 1
+        g["total"] += _num(d.get("total")) or 0
+        g["last"] = max(g["last"], d.get("doc_date") or "")
+        g["kinds"].add(d.get("kind"))
+    for tk, r in sup.items():
+        k = "T" + tk
+        if k not in out:
+            out[k] = {"key": k, "tax": normalize_tax(tk)["display"] if normalize_tax(tk) else tk, "names": {}, "count": 0, "total": 0.0, "last": "", "kinds": set()}
+    res = []
+    for k, g in out.items():
+        sp = sup.get(k[1:]) if k.startswith("T") else None
+        names = sorted(g["names"], key=lambda n: -g["names"][n])
+        res.append({"key": k, "tax": g["tax"], "name": (sp or {}).get("short_name") or (names[0] if names else ""), "legal": (sp or {}).get("legal_name") or "",
+                    "other_names": names[1:], "count": g["count"], "total": round(g["total"], 2), "last": g["last"],
+                    "kinds": sorted(x for x in g["kinds"] if x)})
+    res.sort(key=lambda x: plain(x["name"] or x["tax"]))
+    return res
+
+
+def party_save(key, name, legal="", tax="", apply=True):
+    """Changes a supplier or client: the name used from now on, the legal name and the tax number. With apply, the
+    invoices already filed take the new name and tax number in the program (their file names stay as they were)."""
+    name, legal, tax = str(name or "").strip()[:80], str(legal or "").strip()[:200], str(tax or "").strip()
+    if not name:
+        raise ValueError("err_party")
+    nt = normalize_tax(tax) if tax else None
+    if tax and not nt:
+        raise ValueError("err_tax")
+    with lock:
+        con = db()
+        try:
+            docs = rows(con.execute("SELECT id, party_tax, party_name FROM documents WHERE removed=0 AND family='invoice'"))
+            mine = [d["id"] for d in docs if _party_key(d.get("party_tax"), d.get("party_name")) == key]
+            old_tk = key[1:] if key.startswith("T") else ""
+            if nt:
+                if old_tk and old_tk != nt["key"]:
+                    con.execute("DELETE FROM suppliers WHERE tax_key=?", (old_tk,))
+                save_supplier(con, nt["key"], legal_name=legal or None, short_name=name, country=nt["country"])
+            elif old_tk:
+                con.execute("DELETE FROM suppliers WHERE tax_key=?", (old_tk,))
+            if apply and mine:
+                q = ",".join("?" * len(mine))
+                con.execute(f"UPDATE documents SET party_name=?, party_tax=?, updated_at=? WHERE id IN ({q})",
+                            [name, nt["display"] if nt else (tax or ""), now()] + mine)
+            log(con, None, "party_changed", {"key": key, "name": name, "tax": tax, "invoices": len(mine) if apply else 0, "user": current_user()})
+            con.commit()
+            return {"changed": len(mine) if apply else 0, "key": _party_key(tax, name)}
+        finally:
+            con.close()

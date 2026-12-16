@@ -1908,3 +1908,14 @@ Object.assign(T.en, {bu_many: "Create many", bu_title: "Create many units", bu_n
 Object.assign(T.pt, {q_same_sel: "Selecionar todas", q_all_fields: "Todos os campos (duplo clique)"});
 Object.assign(T.en, {q_same_sel: "Select them all", q_all_fields: "All fields (double click)"});
 Object.assign(T.pt, {q_all_fields: "Todos os campos"}); Object.assign(T.en, {q_all_fields: "All fields"});
+Object.assign(T.pt, {zoom_fit: "Página inteira"}); Object.assign(T.en, {zoom_fit: "Whole page"});
+Object.assign(T.pt, {tab_parties: "Fornecedores", pa_search: "Procurar fornecedor ou cliente, NIF...", pa_name: "Nome", pa_legal: "Nome legal", pa_last: "Última fatura",
+  pa_also: "Também escrito como", pa_see: "Ver faturas", pa_none: "Ainda não há fornecedores nem clientes.", pa_edit: "Fornecedor ou cliente",
+  pa_apply: "Mudar também nas {n} faturas já arquivadas", pa_apply_help: "O nome e o NIF mudam no programa, nas pesquisas e nas listas para o contabilista. Os nomes dos ficheiros já arquivados ficam como estão.",
+  pa_saved_n: "Guardado. {n} faturas atualizadas.", pa_help: "Os fornecedores e clientes vêm das faturas arquivadas. O nome daqui é o que o programa usa nas faturas novas do mesmo NIF. Mudar o NIF para o de outro fornecedor junta os dois.",
+  err_party: "Escreva o nome.", err_tax: "Esse NIF não é válido."});
+Object.assign(T.en, {tab_parties: "Suppliers", pa_search: "Search supplier or client, tax number...", pa_name: "Name", pa_legal: "Legal name", pa_last: "Last invoice",
+  pa_also: "Also written as", pa_see: "See invoices", pa_none: "No suppliers or clients yet.", pa_edit: "Supplier or client",
+  pa_apply: "Change it also in the {n} invoices already filed", pa_apply_help: "Name and tax number change in the program, in searches and in the accountant's lists. The file names of invoices already filed stay as they are.",
+  pa_saved_n: "Saved. {n} invoices updated.", pa_help: "Suppliers and clients come from the filed invoices. The name here is the one the program uses for new invoices with the same tax number. Changing the tax number to another supplier's joins the two.",
+  err_party: "Type the name.", err_tax: "That tax number is not valid."});

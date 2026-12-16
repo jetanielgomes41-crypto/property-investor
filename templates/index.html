@@ -294,7 +294,13 @@ tr.ir .dupline{color:#FF4040}
 .qpage{display:flex;flex-direction:column;flex:1;min-height:0;padding:12px 20px 0}
 .qhead{display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .qmain{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;flex:1;min-height:0}
-.qpv{background:#050505;border:1px solid var(--line);border-radius:6px;min-height:0;display:flex;cursor:zoom-in}
+.qpv{background:#050505;border:1px solid var(--line);border-radius:6px;min-height:0;display:flex;cursor:zoom-in;position:relative}
+.qpv.zoomed{cursor:grab}
+.qpv.zoomed .pages img{user-select:none;-webkit-user-drag:none}
+.qzbar{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.75);border:1px solid #333;border-radius:6px;padding:3px 6px;z-index:3;cursor:default}
+.qzbar button{background:none;border:none;color:#fff;font-size:15px;padding:2px 8px;cursor:pointer;font-family:var(--sub)}
+.qzbar button:hover{color:var(--red)}
+.qzbar span{color:var(--glacier);font-size:12px;min-width:40px;text-align:center}
 .qform{overflow:auto;min-height:0;padding-right:4px}
 .qform h3{margin:14px 0 6px}
 .qtypes{display:flex;flex-wrap:wrap;gap:5px}
@@ -514,6 +520,7 @@ table.bud td{padding-top:3px;padding-bottom:3px}
   <button data-s="queue"><span data-t="tab_inbox2">Inbox</span><span class="badge" id="inboxCount2"></span></button>
   <button data-s="archive"><span data-t="tab_docs">Documents</span></button>
   <button data-s="invoices"><span data-t="invoices">Invoices</span></button>
+  <button data-s="parties"><span data-t="tab_parties">Suppliers</span></button>
   <button data-s="contracts"><span data-t="contracts">Contracts</span></button>
   <button data-s="people"><span data-t="tab_people">People</span></button>
 </div>
@@ -579,6 +586,7 @@ table.bud td{padding-top:3px;padding-bottom:3px}
   <!-- PEOPLE -->
   <section class="view" id="v-contracts"><div class="ppage" id="contractsPage"></div></section>
   <section class="view" id="v-invoices"><div class="ppage" id="invoicesPage"></div></section>
+  <section class="view" id="v-parties"><div class="ppage" id="partiesPage"></div></section>
   <section class="view" id="v-reports"><div class="ppage" id="reportsPage"></div></section>
   <section class="view" id="v-rentals"><div class="ppage" id="rentalsPage"></div></section>
   <section class="view" id="v-rental"><div class="ppage" id="rentalPage"></div></section>
@@ -827,7 +835,7 @@ function applyT() {
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.v));
 document.querySelectorAll("#subnav button").forEach(b => b.onclick = () => show(b.dataset.s));
 let curView = "board";
-const ARQ = ["queue", "archive", "invoices", "contracts", "people"];
+const ARQ = ["queue", "archive", "invoices", "parties", "contracts", "people"];
 let lastArq = "";
 function show(v) {
   curView = v;
@@ -855,6 +863,7 @@ function show(v) {
   if (v === "people") renderPeople();
   if (v === "contracts") renderContractsPage();
   if (v === "invoices") renderInvoices();
+  if (v === "parties") renderParties();
   if (v === "reports") renderReports();
   if (v === "rentals") renderRentals();
   if (v === "rental") renderRental();
@@ -3318,7 +3327,7 @@ function renderQueue() {
         <div class="ql">${x.item.reading ? t("reading_one") : x.f.family === "invoice" ? esc(t(x.f.kind === "income" ? "income" : "expense")) + (x.f.party_short ? " | " + esc(x.f.party_short) : "") : x.f.doc_type ? esc(propTypeName(x.f.doc_type)) : "?"}</div><div class="ql muted">${pp ? esc(pp.ref) : "&ndash;"}</div></div>`; }).join("")}</div>`;
   if (!many && qCur && rows[qCur]) {
     showPages($("qPv"), "file=" + encodeURIComponent(qCur), "/preview/inbox/" + encodeURIComponent(qCur) + "?m=" + encodeURIComponent(rows[qCur].item.modified));
-    $("qPv").ondblclick = () => qFullView();
+    qz = 1; qZoomBind();
   }
   $("qFilter").onchange = e => { qFilter = e.target.value; qSel = new Set(); qCur = null; renderQueue(); };
   $("qProp").onchange = async e => {
@@ -3446,6 +3455,35 @@ async function qFileNow() {
   const rest = queueFiles(qFilter);
   qCur = rest[Math.min(Math.max(i, 0), rest.length - 1)] || null;
   renderQueue();
+}
+/* Zoom in the large preview of Entrada: double click zooms in where you click (again: back to the whole page),
+   Ctrl + wheel or a pinch zooms step by step, drag moves the page, the buttons at the top do the same. */
+let qz = 1;
+function qZoom(z, cx, cy) {
+  const box = $("qPv"), sc = box && box.querySelector(".pages"); if (!sc) return;
+  z = Math.max(1, Math.min(6, z));
+  const base = Math.max(200, box.clientHeight - 24);
+  const r = sc.getBoundingClientRect(), x = cx === undefined ? r.width / 2 : cx - r.left, y = cy === undefined ? r.height / 2 : cy - r.top;
+  const px = (sc.scrollLeft + x) / qz, py = (sc.scrollTop + y) / qz;
+  sc.querySelectorAll("img").forEach(im => { if (z === 1) { im.style.height = ""; im.style.maxHeight = ""; im.style.maxWidth = ""; }
+    else { im.style.maxHeight = "none"; im.style.maxWidth = "none"; im.style.height = Math.round(base * z) + "px"; } });
+  sc.style.alignItems = z === 1 ? "" : "safe center";
+  qz = z;
+  sc.scrollLeft = px * z - x; sc.scrollTop = py * z - y;
+  box.classList.toggle("zoomed", z > 1);
+  if ($("qzPct")) $("qzPct").textContent = Math.round(z * 100) + "%";
+}
+function qZoomBind() {
+  const box = $("qPv"); if (!box) return;
+  if (!$("qzBar")) box.insertAdjacentHTML("beforeend", `<div class="qzbar" id="qzBar"><button title="-" onclick="event.stopPropagation(); qZoom(qz / 1.25)">&minus;</button>
+    <span id="qzPct">100%</span><button title="+" onclick="event.stopPropagation(); qZoom(qz * 1.25)">+</button><button onclick="event.stopPropagation(); qZoom(1)">${t("zoom_fit")}</button></div>`);
+  box.ondblclick = e => { if (e.target.closest(".qzbar")) return; qZoom(qz > 1 ? 1 : 2.2, e.clientX, e.clientY); };
+  box.onwheel = e => { if (!e.ctrlKey) return; e.preventDefault(); qZoom(qz * Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * (Math.abs(e.deltaY) >= 50 ? 0.002 : 0.01)), e.clientX, e.clientY); };
+  let drag = null;
+  box.onpointerdown = e => { if (qz <= 1 || e.button !== 0 || e.target.closest(".qzbar")) return; const sc = box.querySelector(".pages");
+    drag = {x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop}; box.setPointerCapture(e.pointerId); };
+  box.onpointermove = e => { if (!drag) return; const sc = box.querySelector(".pages"); sc.scrollLeft = drag.l - (e.clientX - drag.x); sc.scrollTop = drag.t - (e.clientY - drag.y); };
+  box.onpointerup = box.onpointercancel = () => { drag = null; };
 }
 function qFullView() { if (!qCur) return; show("inbox"); setProcFilter(""); selFile = qCur; openFull(); sortReturn = "queue"; }
 async function qSplit(fn, pages) {
@@ -4340,6 +4378,46 @@ async function renderInvoices() {
     renderInvoices();
   };
   window._ivList = list;
+}
+/* Suppliers and clients of the invoices: the name used for new invoices, the legal name, the tax number. A change
+   can be given to the invoices already filed (their files keep their names). */
+let PQ = "";
+async function renderParties() {
+  let list = []; try { list = await api("/api/parties"); } catch (e) { fail(e); return; }
+  const q = plainTxt(PQ);
+  const shown = list.filter(x => !q || plainTxt([x.name, x.legal, x.tax, ...(x.other_names || [])].join(" ")).includes(q));
+  window._parties = list;
+  $("partiesPage").innerHTML = `<div class="card"><div class="chead"><h2>${t("tab_parties")} <span class="muted">${list.length}</span></h2></div>
+    <div class="filters" style="padding:0 0 12px;border:0"><input type="text" id="paQ" value="${esc(PQ)}" placeholder="${esc(t("pa_search"))}"></div>
+    ${shown.length ? `<table class="list"><thead><tr><th>${t("pa_name")}</th><th>NIF</th><th>${t("pa_legal")}</th><th style="text-align:right">${t("invoices")}</th>
+      <th style="text-align:right">${t("inv_total")}</th><th>${t("pa_last")}</th><th></th></tr></thead><tbody>
+      ${shown.map(x => `<tr class="r" onclick="partyEdit('${esc(x.key)}')"><td class="wrap"><b>${esc(x.name || "-")}</b>${(x.other_names || []).length ? `<div class="muted small">${t("pa_also")}: ${esc(x.other_names.join(", "))}</div>` : ""}</td>
+        <td class="small">${esc(x.tax || "")}</td><td class="small wrap">${esc(x.legal || "")}</td><td class="num">${x.count}</td>
+        <td class="num">${x.count ? fmtMoney(x.total) + " €" : ""}</td><td class="small">${esc(fmtD(x.last || ""))}</td>
+        <td style="white-space:nowrap">${x.count ? `<button class="btn link" onclick="event.stopPropagation(); partyInvoices('${esc(x.key)}')">${t("pa_see")}</button>` : ""}
+          <button class="btn link" onclick="event.stopPropagation(); partyEdit('${esc(x.key)}')">${t("edit")}</button></td></tr>`).join("")}</tbody></table>`
+      : `<p class="muted small">${t("pa_none")}</p>`}
+    <p class="muted small" style="margin-top:10px">${t("pa_help")}</p></div>`;
+  $("paQ").oninput = e => { PQ = e.target.value; clearTimeout(window._paT); window._paT = setTimeout(() => { renderParties().then(() => { const el = $("paQ"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }); }, 250); };
+}
+function partyInvoices(key) {
+  const x = (window._parties || []).find(p => p.key === key); if (!x) return;
+  if (!IV) { const d = new Date(); IV = {year: d.getFullYear(), month: d.getMonth() + 1, kind: "", pid: "", q: "", only: false}; }
+  IV.year = "any"; IV.q = x.tax || x.name; IV.only = false; show("invoices");
+}
+function partyEdit(key) {
+  const x = (window._parties || []).find(p => p.key === key); if (!x) return;
+  modal(`<h2>${t("pa_edit")}</h2>
+    <div class="grid2"><div><label>${t("pa_name")} *</label><input type="text" id="pa_n" value="${esc(x.name || "")}"></div>
+      <div><label>NIF</label><input type="text" id="pa_t" value="${esc(x.tax || "")}"></div></div>
+    <label>${t("pa_legal")}</label><input type="text" id="pa_l" value="${esc(x.legal || "")}">
+    ${(x.other_names || []).length ? `<p class="muted small">${t("pa_also")}: ${esc(x.other_names.join(", "))}</p>` : ""}
+    ${x.count ? `<label class="check"><input type="checkbox" id="pa_ap" checked> ${t("pa_apply").replace("{n}", x.count)}</label><p class="muted small">${t("pa_apply_help")}</p>` : ""}
+    <div class="actions"><button class="btn" id="pa_ok">${t("save")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button><span class="status bad" id="pa_err"></span></div>`);
+  $("pa_ok").onclick = async () => {
+    try { const r = await api("/api/parties", {key, name: $("pa_n").value, tax: $("pa_t").value, legal: $("pa_l").value, apply: $("pa_ap") ? $("pa_ap").checked : true});
+      closeModal(); toast(r.changed ? t("pa_saved_n").replace("{n}", r.changed) : t("saved")); renderParties(); } catch (e) { $("pa_err").textContent = t(e.message); }
+  };
 }
 function ivTotals(list) {
   const T = {income: 0, expense: 0, vat_out: 0, vat_in: 0};

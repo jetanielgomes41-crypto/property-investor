@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.5.1"
+APP_VERSION = "1.5.2"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -2121,6 +2121,20 @@ def suppliers_api():
         return jsonify(core.rows(con.execute("SELECT * FROM suppliers ORDER BY COALESCE(NULLIF(short_name,''), legal_name) COLLATE NOCASE")))
     finally:
         con.close()
+
+
+@app.route("/api/parties")
+def parties_api():
+    return jsonify(core.parties_list())
+
+
+@app.route("/api/parties", methods=["POST"])
+def party_save_api():
+    b = request.get_json(force=True) or {}
+    try:
+        return jsonify(core.party_save(b.get("key") or "", b.get("name"), b.get("legal"), b.get("tax"), b.get("apply", True) is not False))
+    except ValueError as e:
+        return err(str(e))
 
 
 @app.route("/api/suppliers", methods=["POST"])
