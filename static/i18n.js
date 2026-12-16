@@ -1919,3 +1919,5 @@ Object.assign(T.en, {tab_parties: "Suppliers", pa_search: "Search supplier or cl
   pa_apply: "Change it also in the {n} invoices already filed", pa_apply_help: "Name and tax number change in the program, in searches and in the accountant's lists. The file names of invoices already filed stay as they are.",
   pa_saved_n: "Saved. {n} invoices updated.", pa_help: "Suppliers and clients come from the filed invoices. The name here is the one the program uses for new invoices with the same tax number. Changing the tax number to another supplier's joins the two.",
   err_party: "Type the name.", err_tax: "That tax number is not valid."});
+Object.assign(T.pt, {q_various: "(vários)", q_many_help: "O que escrever aqui vale para todas as selecionadas. Um campo vazio não muda nada. O número e o total de cada uma ficam como estão: abra uma de cada vez para os mudar."});
+Object.assign(T.en, {q_various: "(various)", q_many_help: "What you type here goes to all the selected ones. An empty field changes nothing. Each one's number and total stay: open them one by one to change those."});

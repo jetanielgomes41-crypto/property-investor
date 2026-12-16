@@ -3263,7 +3263,13 @@ function renderQueue() {
   const common = ["photos", "id_owner", "id_client", "despesa", "fatura_comissao", "prop_other"];
   // An invoice read as one (from its tax QR code or its text) is shown as one: supplier, tax number, number, date, total, VAT
   const famInv = !many && r && f.family === "invoice";
+  // Several selected and all of them invoices: one form for all of them (kind, supplier, tax number, category, process, paid)
+  const isInvRow = fn => rows[fn].f.family === "invoice" || INV_TYPES.includes(rows[fn].f.doc_type);
+  const manyInv = many && tg.length && tg.every(isInvRow);
+  const sameF = k => tg.length && tg.every(fn => String(rows[fn].f[k] ?? "") === String(rows[tg[0]].f[k] ?? "")) ? String(rows[tg[0]].f[k] ?? "") : null;
+  const mKind = manyInv ? sameF("kind") : null, mFam = manyInv ? sameF("family") : null;
   const isInv = INV_TYPES.includes(dt) || famInv;
+  const invAny = isInv || manyInv;
   const dtInv = famInv ? (f.kind === "income" ? "fatura_comissao" : "despesa") : dt;
   const grp = !many && isInv && qCur ? sameParty(qCur).filter(x => files.includes(x)) : [];
   const groups = stg.map(x => { const ks = (S.prop_types || []).map(y => y[0]).filter(k => !common.includes(k) && (p ? typeStage(k, p) === x : ptype(k)[1] === x));
@@ -3285,15 +3291,26 @@ function renderQueue() {
           ${r && r.item.reading ? `<div class="notice">${t("reading_one")}</div>` : ""}${guess ? `<div class="muted small">${esc(guess)}</div>` : ""}
           ${r && r.status === "duplicate" ? `<div class="notice same">${t("already_filed")}</div>` : ""}${r && r.status === "error" ? `<div class="notice">${esc(r.msg || "")}</div>` : ""}`}
         <h3>${t("process")}</h3>
-        <select id="qProp" class="${pid || rid || isInv ? "" : "warn"}" title="${isInv ? esc(t("inv_proc_help")) : ""}">${!pid && !rid && many && !isInv ? `<option value="">${t("choose_property")}</option>` : ""}${isInv ? `<option value="0" ${!pid && !rid ? "selected" : ""}>${t("inv_no_proc")}</option>` : ""}${propOptions(rid ? null : pid, !isInv).replace('<option value="">' + t("choose_property") + "</option>", isInv ? "" : '<option value="">' + t("choose_property") + "</option>")}${rentOpts}${isInv ? `<option value="new">+ ${t("proc_new")}</option>` : ""}</select>
+        <select id="qProp" class="${pid || rid || invAny ? "" : "warn"}" title="${invAny ? esc(t("inv_proc_help")) : ""}">${!pid && !rid && many && !invAny ? `<option value="">${t("choose_property")}</option>` : ""}${invAny ? `<option value="0" ${!pid && !rid ? "selected" : ""}>${t("inv_no_proc")}</option>` : ""}${propOptions(rid ? null : pid, !invAny).replace('<option value="">' + t("choose_property") + "</option>", invAny ? "" : '<option value="">' + t("choose_property") + "</option>")}${rentOpts}${invAny ? `<option value="new">+ ${t("proc_new")}</option>` : ""}</select>
         ${rid ? `<div class="muted small">${t(dt === "despesa" ? "rt_q_expense_help" : dt === "fatura_comissao" ? "rt_q_fee_help" : "rt_q_doc_help")}</div>` : ""}
 
         <h3>${t("queue_what")}</h3>
-        ${isInv && !many ? `<div class="qtypes">${INV_TYPES.map(k => `<button class="${dtInv === k ? "on" : ""}" data-k="${k}">${esc(t(famInv ? (k === "despesa" ? "expense" : "income") : "") || propTypeName(k))}</button>`).join("")}<button data-k="">${t("inv_not_invoice")}</button></div>` : `
+        ${manyInv ? `<div class="qtypes">
+            <button class="${mFam === "invoice" && mKind === "expense" ? "on" : ""}" data-mk="expense">${t("expense")}</button>
+            <button class="${mFam === "invoice" && mKind === "income" ? "on" : ""}" data-mk="income">${t("income")}</button>
+            <button data-mk="">${t("inv_not_invoice")}</button></div>
+          <div class="grid2" style="margin-top:10px">
+            <div><label>${t("exp_supplier")}</label><input type="text" id="qmSup" value="${esc(sameF("party_short") ?? "")}" placeholder="${esc(sameF("party_short") === null ? t("q_various") : "")}"></div>
+            <div><label>NIF</label><input type="text" id="qmTax" value="${esc(sameF("party_tax") ?? "")}" placeholder="${esc(sameF("party_tax") === null ? t("q_various") : "")}"></div>
+            <div><label>${t("category")}</label><input type="text" id="qmCat" list="qmCats" value="${esc(sameF("category") ?? "")}" placeholder="${esc(sameF("category") === null ? t("q_various") : "")}"><datalist id="qmCats">${categoryList()}</datalist></div>
+            <div><label>${t("col_date")}</label><input type="text" id="qmDate" value="${esc(sameF("doc_date") ? fmtD(sameF("doc_date")) : "")}" placeholder="${esc(sameF("doc_date") === null ? t("q_various") : datePh())}"></div></div>
+          <label class="check" style="margin-top:6px"><input type="checkbox" id="qmPaid" ${sameF("paid") === "true" || sameF("paid") === "1" ? "checked" : ""}> ${t("paid")}</label>
+          <div class="muted small">${t("q_many_help")}</div>` : ""}
+        ${manyInv ? "" : isInv && !many ? `<div class="qtypes">${INV_TYPES.map(k => `<button class="${dtInv === k ? "on" : ""}" data-k="${k}">${esc(t(famInv ? (k === "despesa" ? "expense" : "income") : "") || propTypeName(k))}</button>`).join("")}<button data-k="">${t("inv_not_invoice")}</button></div>` : `
         <div class="tsearch"><input type="text" id="qType" autocomplete="off" placeholder="${esc(t("type_search_ph"))}" value="${esc(dt ? propTypeName(dt) : "")}">
           <div class="tsug" id="qSug" style="display:none"></div></div>
         <div class="qtypes" style="margin-top:8px">${common.map(tbtn).join("")}</div>`}
-        ${isInv && !many ? "" : `<button class="btn link" id="qAllTypes" style="margin-top:6px">${qShowAll ? t("types_hide") : t("types_all")}</button>
+        ${(isInv && !many) || manyInv ? "" : `<button class="btn link" id="qAllTypes" style="margin-top:6px">${qShowAll ? t("types_hide") : t("types_all")}</button>
         ${qShowAll ? groups : ""}`}
         ${isInv && !many ? `<div class="grid2" style="margin-top:10px">
             <div><label>${t(dtInv === "despesa" ? "exp_supplier" : "inv_client")} *</label><input type="text" id="qSup" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}"></div>
@@ -3351,6 +3368,18 @@ function renderQueue() {
     }
     tg.forEach(fn => setDocType(fn, b.dataset.k)); renderQueue(); });
   bindF0("qCat2", e => { f.category = e.target.value; });
+  // the form for several invoices: what is typed goes to all of them; an empty field changes nothing
+  $("queuePage").querySelectorAll("[data-mk]").forEach(b => b.onclick = () => {
+    undoRows(t("bulk_type"), tg);
+    tg.forEach(fn => { const o = rows[fn].f; if (b.dataset.mk) setFamily(o, b.dataset.mk); else { setFamily(o, "property"); o.doc_type = ""; } readyTick(rows[fn]); });
+    renderQueue(); });
+  const mAll = (fnSet, label) => e => { const v = e.target.value.trim(); if (!v) return; undoRows(label || t("bulk_type"), tg);
+    tg.forEach(fn => { fnSet(rows[fn].f, v); recheck(rows[fn]); readyTick(rows[fn]); }); renderQueue(); };
+  bindF0("qmSup", mAll((o, v) => { o.party_short = o.party_name = v; o.guessed = false; }));
+  bindF0("qmTax", mAll((o, v) => { o.party_tax = v; }));
+  bindF0("qmCat", mAll((o, v) => { o.category = v; }));
+  bindF0("qmDate", mAll((o, v) => { const d = parseD(v); if (d) { o.doc_date = d; o.date_auto = false; } }));
+  bindF0("qmPaid", e => { undoRows(t("bulk_type"), tg); tg.forEach(fn => { rows[fn].f.paid = e.target.checked; }); renderQueue(); });
   if ($("qgCopy")) $("qgCopy").onclick = () => {
     undoRows(t("same_copy"), grp);
     grp.forEach(fn => { const o = rows[fn].f; o.category = f.category || o.category; o.exp_cat = f.exp_cat || o.exp_cat; o.paid = f.paid; o.kind = f.kind;

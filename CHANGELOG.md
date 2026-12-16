@@ -4,6 +4,12 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.5.3
+Main: Edit several invoices at once in Entrada
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Several invoices selected in Entrada (Ctrl or Shift on the small previews): one form for all of them, with expense, income or not an invoice, supplier, tax number, category, date, process and paid. What is typed goes to all of them; an empty field changes nothing; fields that differ show "(vários)". Each one's number and total stay as they are
+- Several invoices selected: the process list starts on "Sem processo (fatura geral)" instead of asking for a process
+
 ## V1.5.2
 Main: Suppliers you can edit, and zoom in Entrada
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
