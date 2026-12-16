@@ -27,6 +27,14 @@ The menu (V1.4)
 The search box at the top finds a process, a unit, a person, a document, an
 invoice or a contract from any screen.
 
+Invoices the accountant asks for (V1.5)
+  Arquivo > Faturas: choose "Todos os anos", search (supplier, NIF, number,
+  amount) and tick. Ticks stay until the zip is made. "Lista do contabilista"
+  reads the accountant's list (Excel, Google Sheet as Excel or CSV, .xls, CSV,
+  or pasted lines), ticks what is found and lists what is missing. "Zip para o
+  contabilista" makes the zip with the PDFs, an Excel list and the accountant's
+  list coloured (green sent, red missing).
+
 
 GETTING THE PROGRAM
 The programs are built on GitHub every time the files here change.

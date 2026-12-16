@@ -11,3 +11,4 @@ pywebview
 python-docx
 # reading scans (installed separately by the build, optional): rapidocr_onnxruntime
 # iPhone photos (HEIC), installed separately by the build, optional: pillow-heif
+xlrd

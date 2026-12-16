@@ -294,6 +294,12 @@ async def run(shots, sizes):
                 await check("works-new-clause", "agAdd()", 900)
                 await check("contracts-after", "show('contracts')", 1200)
                 await check("files", "show('files')", 1200)
+                await check("invoices-any-year", "void (async () => { show('invoices'); IV.year = 'any'; await renderInvoices(); })()", 1500)
+                await check("invoices-picked", "void (async () => { const l = window._ivList || []; if (l.length) await api('/api/invoices/picked', {add: l.slice(0, 2).map(d => d.id)}); renderInvoices(); })()", 1500)
+                await check("req-open", "reqOpen()", 800)
+                await check("req-result", "void (() => { closeModal(); reqResult({total: 5, found: [{item: {name: 'GALP ENERGIA SA', nif: '504499777', number: 'FT2025/1234', date: '2025-03-14', amount: 60, sure: true}, doc: {party_name: 'Galp Energia', number: 'FT 2025/1234', doc_date: '2025-03-14'}}, {item: {name: 'Leroy Merlin', number: '99812', amount: 312.55, sure: false}, doc: {party_name: 'Leroy Merlin', number: 'FT A/99812', doc_date: '2026-06-09'}}], missing: [{item: {name: 'Continente Modelo Hipermercados', nif: '502011475', number: 'FS 0021/554', date: '2026-08-21', amount: 22.1}}], skipped: {sent: 2, done: 1}}); })()", 900)
+                await check("bulk-units", f"void (() => {{ closeModal(); bulkUnits({ids['hold']}); }})()", 900)
+                await check("rental-form-legal", f"void (async () => {{ closeModal(); await rentalForm(Object.assign({{}}, (S.rentals_brief || [])[0] || {{}}, {{unit_fracao: 'AC', unit_artigo: '7788'}})); }})()", 1500)
                 for g in ("company", "procs", "files", "contracts", "program"):
                     await check("settings-" + g, f"void (() => {{ show('settings'); setTabGo('{g}'); }})()", 1000)
                 await check("search", "void (() => { show('board'); $('gQ').value = 'Rua'; gSearch(); })()", 1500)

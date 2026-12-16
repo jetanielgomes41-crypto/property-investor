@@ -41,6 +41,10 @@ header,.banner,.subnav{flex:none}
 .stabs button{white-space:nowrap;background:none;border:none;color:var(--glacier);font-family:var(--sub);font-weight:700;font-size:13px;padding:10px 14px 8px;cursor:pointer;border-bottom:3px solid transparent;text-transform:uppercase;letter-spacing:.5px}
 .stabs button:hover{color:var(--white)}
 .stabs button.on{color:var(--white);border-bottom-color:var(--red)}
+.ulegal{margin:10px 0 4px}.ulegal summary{cursor:pointer;color:var(--glacier);font-size:13px}
+.pickbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin:0 0 12px;border:1px dashed #333;border-radius:6px}
+.pickbar.on{border:1px solid var(--red);background:#1a0a0a}
+tr.picked td{background:#1d0f0f}
 .subnav{display:none;gap:2px;padding:0 22px;border-bottom:1px solid var(--line);background:#0b0b0b}
 .subnav.on{display:flex}
 .subnav button{white-space:nowrap;background:none;border:none;color:var(--glacier);font-family:var(--sub);font-weight:700;font-size:13px;padding:11px 14px 9px;cursor:pointer;border-bottom:3px solid transparent;text-transform:uppercase;letter-spacing:.5px}
@@ -170,6 +174,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px 20px;margin-bottom:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 16px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 16px}
 .big{font-family:var(--title);font-size:30px;color:var(--white)}
 .comp{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid #1a1a1a}
 .comp .n{flex:1}
@@ -2422,6 +2427,7 @@ function renderProc() {
           ${open ? `<button class="btn ghost small" onclick="addPersonTo(${p.id})">+ ${t("person_add")}</button>` : ""}</div>
         ${bizBase(p.business) === "hold" || (propData.units || []).length ? `<div class="card"><div class="chead"><h2>${t("units")} <span class="muted">${(propData.units || []).length}</span></h2>
             ${open ? `<button class="btn ghost small" onclick="rentalForm(null, ${p.id})">+ ${t("rt_new_unit")}</button>` : ""}</div>
+          ${open ? `<div style="margin:-6px 0 8px"><a href="#" class="small" onclick="bulkUnits(${p.id});return false">+ ${t("bu_title")}</a></div>` : ""}
           ${(propData.units || []).map(u => `<div class="person" style="cursor:pointer" onclick="openRental(${u.id})"><div><span class="chip">${esc(unitKindName(u.unit_kind))}</span> <b>${esc(u.unit_name || u.ref)}</b>
             <div class="muted small">${u.unit_kind === "al" ? t("al_short") : u.tenant ? esc(u.tenant) + (u.rent ? " | " + fmtMoney(u.rent) + " €" : "") : t("rt_vacant")}</div></div></div>`).join("") || `<p class="muted small">${t("units_none")}</p>`}</div>` : ""}
         ${bizBase(p.business) === "flip" ? `<div class="card"><h2>${t("listings")}</h2>
@@ -4220,6 +4226,7 @@ async function renderContract() {
 const p2 = n => String(n).padStart(2, "0");
 let IV = null;
 function ivPeriod() {
+  if (IV.year === "any") return ["", ""];
   const y = +IV.year, last = m => new Date(y, m, 0).getDate();
   if (IV.month === "all") return [`${y}-01-01`, `${y}-12-31`];
   if (String(IV.month).startsWith("q")) { const q = +IV.month.slice(1), a = (q - 1) * 3 + 1; return [`${y}-${p2(a)}-01`, `${y}-${p2(a + 2)}-${last(a + 2)}`]; }
@@ -4234,38 +4241,130 @@ function yearOpts(sel) {
   return ys.map(y => `<option ${String(y) === String(sel) ? "selected" : ""}>${y}</option>`).join("");
 }
 async function renderInvoices() {
-  if (!IV) { const d = new Date(); IV = {year: d.getFullYear(), month: d.getMonth() + 1, kind: "", pid: "", q: ""}; }
+  if (!IV) { const d = new Date(); IV = {year: d.getFullYear(), month: d.getMonth() + 1, kind: "", pid: "", q: "", only: false}; }
   const [a, b] = ivPeriod();
-  let r; try { r = await api(`/api/invoices?from=${a}&to=${b}&kind=${IV.kind}&pid=${IV.pid}&q=${encodeURIComponent(IV.q)}`); } catch (e) { fail(e); return; }
-  const T = r.totals, list = r.invoices;
+  let r, pk;
+  try {
+    [r, pk] = await Promise.all([api(`/api/invoices?from=${a}&to=${b}&kind=${IV.kind}&pid=${IV.pid}&q=${encodeURIComponent(IV.q)}`), api("/api/invoices/picked")]);
+  } catch (e) { fail(e); return; }
+  const picked = new Set(pk.ids);
+  const list = IV.only ? pk.invoices : r.invoices;
+  const T = IV.only ? ivTotals(list) : r.totals;
   const P = (S.properties || []).slice().sort((x, y) => x.ref.localeCompare(y.ref, undefined, {numeric: true}));
+  const allOn = list.length && list.every(d => picked.has(d.id));
   $("invoicesPage").innerHTML = `<div class="card"><div class="chead"><h2>${t("invoices")} <span class="muted">${list.length}</span></h2>
       <span><button class="btn" onclick="addDocsAs(null, 'despesa')">+ ${t("inv_add")}</button>
       <button class="btn ghost" onclick="show('export')">${t("inv_to_accountant")}</button>
       <button class="btn ghost" onclick="iaOpen()">${t("ia_import")}</button></span></div>
     <div class="filters" style="margin-bottom:10px">
-      <select id="ivY" style="width:auto">${yearOpts(IV.year)}</select><select id="ivM" style="width:auto">${periodOpts(IV.month)}</select>
+      <select id="ivY" style="width:auto"><option value="any" ${IV.year === "any" ? "selected" : ""}>${t("inv_any_year")}</option>${yearOpts(IV.year)}</select>
+      <select id="ivM" style="width:auto" ${IV.year === "any" ? "disabled" : ""}>${periodOpts(IV.month)}</select>
       <select id="ivK" style="width:auto"><option value="">${t("inv_all_kinds")}</option><option value="income" ${IV.kind === "income" ? "selected" : ""}>${t("income")}</option><option value="expense" ${IV.kind === "expense" ? "selected" : ""}>${t("expense")}</option></select>
       <select id="ivP" style="width:auto;max-width:260px"><option value="">${t("inv_all_procs")}</option><option value="none" ${IV.pid === "none" ? "selected" : ""}>${t("inv_no_proc")}</option>
         ${P.map(p => `<option value="${p.id}" ${String(IV.pid) === String(p.id) ? "selected" : ""}>${esc(p.ref)}</option>`).join("")}</select>
-      <input type="text" id="ivQ" value="${esc(IV.q)}" placeholder="${esc(t("inv_search"))}" style="flex:1"></div>
+      <input type="text" id="ivQ" value="${esc(IV.q)}" placeholder="${esc(t("inv_search2"))}" style="flex:1;min-width:160px"></div>
+    <div class="pickbar ${picked.size ? "on" : ""}">
+      ${picked.size ? `<b>${t("inv_picked_n").replace("{n}", picked.size)}</b>
+        <button class="btn small ${IV.only ? "" : "ghost"}" onclick="IV.only = !IV.only; renderInvoices()">${t(IV.only ? "inv_show_all" : "inv_show_picked")}</button>
+        <button class="btn small" onclick="ivZip()">${t("inv_zip")}</button>
+        <button class="btn link" onclick="ivClear()">${t("inv_clear")}</button>` : `<span class="muted small">${t("inv_pick_help")}</span>`}
+      <span style="flex:1"></span>
+      <button class="btn ghost small" onclick="reqOpen()">${t("req_open")}</button></div>
     <div class="money"><div><label>${t("income")}</label><b>${fmtMoney(T.income) || "0,00"} €</b></div><div><label>${t("expense")}</label><b>${fmtMoney(T.expense) || "0,00"} €</b></div>
       <div><label>${t("exp_result")}</label><b class="${T.income - T.expense < 0 ? "neg" : ""}">${fmtMoney(T.income - T.expense) || "0,00"} €</b></div>
       <div><label>${t("rp_vat_due")}</label><b>${fmtMoney(T.vat_out - T.vat_in) || "0,00"} €</b></div></div>
-    ${list.length ? `<table class="list"><thead><tr><th>${t("col_date")}</th><th></th><th>${t("inv_party")}</th><th>${t("inv_number")}</th><th>${t("exp_cat")}</th><th>${t("process")}</th><th style="text-align:right">${t("inv_total")}</th><th style="text-align:right">IVA</th><th></th></tr></thead><tbody>
-      ${list.map(d => `<tr class="r" onclick="previewDoc(${d.id})"><td>${esc(fmtD(d.doc_date))}</td><td><span class="kdot ${d.kind}" title="${esc(t(d.kind))}"></span></td>
+    ${list.length ? `<table class="list"><thead><tr><th style="width:30px"><input type="checkbox" id="ivAll" title="${esc(t("inv_pick_all"))}" ${allOn ? "checked" : ""}></th><th>${t("col_date")}</th><th></th><th>${t("inv_party")}</th><th>${t("inv_number")}</th><th>${t("exp_cat")}</th><th>${t("process")}</th><th style="text-align:right">${t("inv_total")}</th><th style="text-align:right">${t("inv_vat")}</th><th></th></tr></thead><tbody>
+      ${list.map(d => `<tr class="r ${picked.has(d.id) ? "picked" : ""}" onclick="previewDoc(${d.id})"><td onclick="event.stopPropagation()"><input type="checkbox" class="ivPick" data-id="${d.id}" ${picked.has(d.id) ? "checked" : ""}></td>
+        <td>${esc(fmtD(d.doc_date))}</td><td><span class="kdot ${d.kind}" title="${esc(t(d.kind))}"></span></td>
         <td class="wrap">${esc(d.party_name)}${d.party_tax ? `<div class="muted small">${esc(d.party_tax)}</div>` : ""}</td><td class="small">${esc(d.number || "")}</td>
         <td class="small">${esc(d.category || "")}</td><td class="small">${d.ref ? esc(d.ref) : `<span class="muted">${t("inv_general")}</span>`}</td>
         <td class="num">${d.amount == null ? `<span class="muted">?</span>` : fmtMoney(d.amount) + " €"}</td><td class="num small">${d.vat_amount == null ? "" : fmtMoney(d.vat_amount)}</td>
         <td><button class="btn link" onclick="event.stopPropagation();invEdit(${d.id})">${t("edit")}</button></td></tr>`).join("")}</tbody></table>`
       : `<p class="muted small">${t("inv_none")}</p>`}
     <p class="muted small" style="margin-top:10px">${t("inv_help")}</p></div>`;
-  $("ivY").onchange = e => { IV.year = e.target.value; renderInvoices(); };
-  $("ivM").onchange = e => { IV.month = e.target.value; renderInvoices(); };
-  $("ivK").onchange = e => { IV.kind = e.target.value; renderInvoices(); };
-  $("ivP").onchange = e => { IV.pid = e.target.value; renderInvoices(); };
-  $("ivQ").onchange = e => { IV.q = e.target.value; renderInvoices(); };
+  $("ivY").onchange = e => { IV.year = e.target.value; IV.only = false; renderInvoices(); };
+  $("ivM").onchange = e => { IV.month = e.target.value; IV.only = false; renderInvoices(); };
+  $("ivK").onchange = e => { IV.kind = e.target.value; IV.only = false; renderInvoices(); };
+  $("ivP").onchange = e => { IV.pid = e.target.value; IV.only = false; renderInvoices(); };
+  $("ivQ").onchange = e => { IV.q = e.target.value; IV.only = false; renderInvoices(); };
+  document.querySelectorAll(".ivPick").forEach(cb => cb.onchange = async () => {
+    const id = +cb.dataset.id;
+    try { await api("/api/invoices/picked", cb.checked ? {add: [id]} : {remove: [id]}); } catch (e) { fail(e); }
+    renderInvoices();
+  });
+  if ($("ivAll")) $("ivAll").onchange = async e => {
+    const ids = list.map(d => d.id);
+    try { await api("/api/invoices/picked", e.target.checked ? {add: ids} : {remove: ids}); } catch (er) { fail(er); }
+    renderInvoices();
+  };
   window._ivList = list;
+}
+function ivTotals(list) {
+  const T = {income: 0, expense: 0, vat_out: 0, vat_in: 0};
+  list.forEach(d => { if (d.amount != null) T[d.kind] += d.amount; if (d.vat_amount != null) T[d.kind === "income" ? "vat_out" : "vat_in"] += d.vat_amount; });
+  return T;
+}
+async function ivClear() {
+  if (!await confirmBox(t("inv_clear_q"), t("inv_clear"))) return;
+  try { await api("/api/invoices/picked", {clear: true}); } catch (e) { fail(e); }
+  IV.only = false; IV.req = null; renderInvoices();
+}
+async function ivZip() {
+  let r; try { r = await api("/api/invoices/zip", {token: (IV.req && IV.req.token) || ""}); } catch (e) { fail(e); return; }
+  const c = (S.settings && S.settings.company) || {}, miss = (IV.req && IV.req.missing) || [];
+  IV.only = false;
+  modal(`<h2>${t("inv_zip_done")}</h2>
+    <p>${t("inv_zip_n").replace("{n}", r.files)}${r.missing.length ? ` <span class="status bad">${t("inv_zip_nofile").replace("{n}", r.missing.length)}</span>` : ""}</p>
+    <div class="fname">${esc(r.path)}</div>
+    ${r.reply ? `<p class="small" style="margin-top:10px">${t("req_reply_done")}</p>` : ""}
+    ${miss.length ? `<p class="small">${t("req_still_missing").replace("{n}", miss.length)}</p>` : ""}
+    <div class="actions"><button class="btn" onclick="api('/api/open', {path: ${JSON.stringify(r.path).replace(/"/g, "&quot;")}, reveal: true}).catch(fail)">${t("open_folder")}</button>
+      <button class="btn ghost" id="zMail">${t("inv_mail")}</button><button class="btn ghost" onclick="closeModal()">OK</button></div>
+    <p class="muted small">${t("inv_mail_help")}</p>`);
+  $("zMail").onclick = () => api("/api/mail", {to: c.acc_email || "", subject: t("inv_mail_subject"),
+    body: t("inv_mail_body").replace("{n}", r.files) + (miss.length ? "\n\n" + t("req_mail_missing") + "\n" + miss.map(m => "- " + reqLine(m.item)).join("\n") : "")}).catch(fail);
+  IV.req = null;
+  renderInvoices();
+}
+function reqLine(it) {
+  return [it.name, it.nif, it.number, it.date ? fmtD(it.date) : "", it.amount != null ? fmtMoney(it.amount) + " €" : ""].filter(Boolean).join(" | ");
+}
+/* The accountant's list: an Excel file (or a Google Sheet downloaded as Excel or CSV), a CSV, or lines pasted from
+   the e-mail. Found invoices are ticked; the missing ones are listed; the list goes back coloured with the zip. */
+function reqOpen() {
+  modal(`<h2>${t("req_title")}</h2><p class="muted small">${t("req_help")}</p>
+    <div class="drop" id="rqDrop" style="cursor:pointer">${t("req_drop")}<input type="file" id="rqFile" accept=".xlsx,.xlsm,.xls,.csv,.txt,.tsv" style="display:none"></div>
+    <label>${t("req_paste")}</label><textarea id="rqText" rows="6" placeholder="${esc(t("req_paste_ph"))}"></textarea>
+    <div class="actions"><button class="btn" id="rqGo">${t("req_check")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button><span class="status bad" id="rqErr"></span></div>`, "wide");
+  const send = async (file) => {
+    $("rqErr").textContent = "";
+    try {
+      let r;
+      if (file) { const fd = new FormData(); fd.append("file", file); const x = await fetch("/api/invoices/request", {method: "POST", body: fd}); r = await x.json(); if (!x.ok) throw new Error(r.error || "err_list_read"); }
+      else { if (!$("rqText").value.trim()) { $("rqErr").textContent = t("req_nothing"); return; } r = await api("/api/invoices/request", {text: $("rqText").value}); }
+      IV.req = r; reqResult(r); renderInvoices();
+    } catch (e) { $("rqErr").textContent = t(e.message); }
+  };
+  $("rqDrop").onclick = () => $("rqFile").click();
+  $("rqFile").onchange = e => { if (e.target.files[0]) send(e.target.files[0]); };
+  $("rqDrop").ondragover = e => { e.preventDefault(); e.stopPropagation(); $("rqDrop").classList.add("over"); };
+  $("rqDrop").ondragleave = () => $("rqDrop").classList.remove("over");
+  $("rqDrop").ondrop = e => { e.preventDefault(); e.stopPropagation(); $("rqDrop").classList.remove("over"); if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); };
+  $("rqGo").onclick = () => send(null);
+}
+function reqResult(r) {
+  const sk = r.skipped || {};
+  modal(`<h2>${t("req_result")}</h2>
+    <p>${t("req_summary").replace("{t}", r.total).replace("{f}", r.found.length).replace("{m}", r.missing.length)}</p>
+    ${sk.sent || sk.done ? `<p class="muted small">${[sk.sent ? t("req_sk_sent").replace("{n}", sk.sent) : "", sk.done ? t("req_sk_done").replace("{n}", sk.done) : ""].filter(Boolean).join(" ")}</p>` : ""}
+    ${r.found.length ? `<h3>${t("req_found")}</h3><table class="list"><tbody>${r.found.map(f => `<tr><td class="small">${esc(reqLine(f.item))}</td>
+      <td class="small">&rarr; <b>${esc(f.doc.party_name || "")}</b> ${esc(f.doc.number || "")} ${esc(fmtD(f.doc.doc_date || ""))}${f.item.sure ? "" : ` <span class="status bad">${t("req_check_me")}</span>`}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${r.missing.length ? `<h3>${t("req_missing")}</h3><table class="list"><tbody>${r.missing.map(m => `<tr><td class="small">${esc(reqLine(m.item))}</td></tr>`).join("")}</tbody></table>` : ""}
+    <p class="muted small">${t("req_after")}</p>
+    <div class="actions">${r.found.length ? `<button class="btn" onclick="closeModal(); ivZip()">${t("req_zip")}</button>` : ""}
+      ${r.missing.length ? `<button class="btn ghost" id="rqCopy">${t("req_copy")}</button>` : ""}
+      <button class="btn ghost" onclick="closeModal(); IV.only = true; renderInvoices()">${t("inv_show_picked")}</button></div>`, "wide");
+  if ($("rqCopy")) $("rqCopy").onclick = () => { navigator.clipboard.writeText(r.missing.map(m => reqLine(m.item)).join("\n")).then(() => toast(t("copied"))).catch(() => {}); };
 }
 function invEdit(id) {
   const d = (window._ivList || []).find(x => x.id === id); if (!d) return;
@@ -4442,7 +4541,7 @@ async function renderRentals() {
       <div><label>${t("al_siba_pending")}</label><b class="${siba ? "neg" : ""}">${siba}</b></div></div>
     ${list.length ? keys.map(k => { const g = groups[k], p = g[0];
       return `<div class="ugroup"><div class="bhead">${p.property_id ? `<a href="#" onclick="openProc(${p.property_id});return false">${esc(p.process_ref || "")}</a> <span class="muted small" style="text-transform:none">${esc(p.process_address || p.address || "")}</span>`
-          : `${t("rt_no_property")}`}<span style="flex:1"></span>${p.property_id ? `<button class="btn link" onclick="rentalForm(null, ${p.property_id})">+ ${t("rt_new_here")}</button>` : ""}</div>
+          : `${t("rt_no_property")}`}<span style="flex:1"></span>${p.property_id ? `<button class="btn link" onclick="rentalForm(null, ${p.property_id})">+ ${t("rt_new_here")}</button><button class="btn link" onclick="bulkUnits(${p.property_id})">+ ${t("bu_many")}</button>` : ""}</div>
         <div class="tablewrap"><table class="list"><thead><tr><th>${t("uk_unit")}</th><th>${t("uk_kind")}</th><th>${t("rt_tenant")}</th>
         <th style="text-align:right">${t("rt_rent")}</th><th>${t("rt_this_month")}</th><th style="text-align:right">${t("rt_owed")}</th><th>${t("rt_lease_to")}</th></tr></thead>
         <tbody>${g.map(row).join("")}</tbody></table></div></div>`; }).join("")
@@ -4621,6 +4720,27 @@ async function rentalEnd(id, on) {
 }
 /* A unit of a property: a room, a flat, a parking space or an alojamento local. With a tenant and a start date it is let
    and has a rent every month; without them it is vacant. Alojamento local has bookings instead. */
+/* Many units at once: Lugar 1 to Lugar 15, one kind, the usual rent. */
+function bulkUnits(pid) {
+  const p = (S.properties || []).find(x => x.id === pid) || {};
+  modal(`<h2>${t("bu_title")}</h2><p class="muted small">${esc(p.ref || "")} ${esc(p.address || "")}</p>
+    <div class="grid2"><div><label>${t("uk_kind")}</label><select id="bu_k">${(S.unit_kinds || []).map(k => `<option value="${k}" ${k === "parking" ? "selected" : ""}>${esc(unitKindName(k))}</option>`).join("")}</select></div>
+      <div><label>${t("bu_name")}</label><input type="text" id="bu_n" value="${esc(t("bu_name_def"))}"></div>
+      <div><label>${t("bu_from")}</label><input type="number" id="bu_a" min="0" value="1"></div>
+      <div><label>${t("bu_to")}</label><input type="number" id="bu_b" min="0" value="15"></div>
+      <div><label>${t("bu_rent")} (€)</label><input type="text" id="bu_r"></div></div>
+    <p class="muted small" id="bu_ex"></p>
+    <div class="actions"><button class="btn" id="bu_ok">${t("bu_make")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button><span class="status bad" id="bu_err"></span></div>`);
+  const ex = () => { const a = +$("bu_a").value, b = +$("bu_b").value, n = $("bu_n").value.trim();
+    $("bu_ex").textContent = n && b >= a ? t("bu_example").replace("{a}", `${n} ${a}`).replace("{b}", `${n} ${b}`).replace("{n}", b - a + 1) : ""; };
+  ["bu_a", "bu_b", "bu_n"].forEach(id => $(id).oninput = ex); ex();
+  $("bu_k").onchange = e => { const def = {parking: t("bu_name_def"), room: t("bu_name_room"), storage: t("bu_name_storage")}[e.target.value]; if (def) { $("bu_n").value = def; ex(); } };
+  $("bu_ok").onclick = async () => {
+    try { const r = await api("/api/rentals/bulk", {property_id: pid, unit_kind: $("bu_k").value, name: $("bu_n").value, from: $("bu_a").value, to: $("bu_b").value, rent: $("bu_r").value});
+      closeModal(); await loadState(); toast(t("bu_done").replace("{n}", r.made.length) + (r.skipped ? " " + t("bu_skipped").replace("{n}", r.skipped) : ""));
+      if (curView === "proc") openProc(pid); else renderRentals(); } catch (e) { $("bu_err").textContent = t(e.message); }
+  };
+}
 async function rentalForm(r, fromPid) {
   r = r ? Object.assign({}, r) : {due_day: 8, notice_days: 120, unit_kind: "room"};
   if (fromPid) { try { Object.assign(r, await api("/api/rentals/from-process/" + fromPid)); r.rent = ""; r.start = ""; r.tenant_id = null; } catch (e) {} r.property_id = fromPid; }
@@ -4633,6 +4753,12 @@ async function rentalForm(r, fromPid) {
       <div><label>${t("uk_name")}</label><input type="text" id="rf_un" value="${esc(r.unit_name || "")}" placeholder="${esc(t("uk_name_ph"))}"></div></div>
     <div class="grid2"><div><label>${t("address")}</label><input type="text" id="rf_a" value="${esc(r.address || "")}" placeholder="${esc(t("rt_addr_ph"))}"></div>
       <div><label>${t("place")}</label><input type="text" id="rf_p" value="${esc(r.place || "")}"></div></div>
+    <details class="ulegal" ${r.unit_fracao || r.unit_artigo || r.unit_descricao || r.unit_lic ? "open" : ""}><summary>${t("ul_title")}</summary>
+      <div class="grid4"><div><label>${t("ul_fracao")}</label><input type="text" id="rf_fr" value="${esc(r.unit_fracao || "")}"></div>
+        <div><label>${t("ul_artigo")}</label><input type="text" id="rf_ar" value="${esc(r.unit_artigo || "")}"></div>
+        <div><label>${t("ul_desc")}</label><input type="text" id="rf_de" value="${esc(r.unit_descricao || "")}"></div>
+        <div><label>${t("ul_lic")}</label><input type="text" id="rf_li" value="${esc(r.unit_lic || "")}"></div></div>
+      <p class="muted small">${t("ul_help")}</p></details>
     <div id="rf_lease">
     <h3 style="margin-top:16px">${t("rt_lease")}</h3>
     <div class="grid3"><div><label>${t("rt_tenant")}</label><select id="rf_t">${pOpts(r.tenant_id || (r.tenant && r.tenant.id), t("rt_vacant"))}</select></div>
@@ -4659,7 +4785,8 @@ async function rentalForm(r, fromPid) {
     const body = {id: r.id || null, tenant_id: al ? null : (+$("rf_t").value || null), address: $("rf_a").value, place: $("rf_p").value,
       rent: al ? "" : $("rf_r").value, due_day: +$("rf_dd").value || 8, deposit: al ? "" : $("rf_dep").value, start: al ? "" : d($("rf_s").value),
       end_date: al ? "" : d($("rf_e").value), notice_days: $("rf_n").value, property_id: +$("rf_pr").value || null, note: $("rf_note").value, ref: r.ref || "",
-      unit_kind: $("rf_k").value, unit_name: $("rf_un").value};
+      unit_kind: $("rf_k").value, unit_name: $("rf_un").value,
+      unit_fracao: $("rf_fr").value, unit_artigo: $("rf_ar").value, unit_descricao: $("rf_de").value, unit_lic: $("rf_li").value};
     if (!al && body.tenant_id && !body.start) { $("rf_err").textContent = t("err_rent_start"); return; }
     try { const x = await api("/api/rentals", body); closeModal(); await loadState(); toast(t("saved")); openRental(x.id); } catch (e) { $("rf_err").textContent = t(e.message); }
   };

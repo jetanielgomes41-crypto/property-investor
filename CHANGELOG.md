@@ -4,7 +4,18 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
-## V1.4.1
+## V1.5.0
+Main: Invoices asked for by the accountant, and units with their own registry
+Install: Full install (Windows Setup file or FULL zip, Mac FULL zip) to read old .xls lists; the Update file works for everything else. Archive and data stay
+- Faturas searches any period: "Todos os anos" next to the year. The search finds supplier or client, tax number, number (FT 2025/123 finds FT2025-123), amount (84,20 or 84.20), category, process
+- A tick on each invoice, and one to tick everything on screen. Ticks are kept through other searches, other tabs and a restart, until the zip is made or they are cleared. "Ver só as marcadas" shows only the ticked ones
+- "Zip para o contabilista": the PDFs of the ticked invoices and an Excel list of them, in the export folder (Pedidos do contabilista), with the folder and an e-mail to the accountant ready to open
+- "Lista do contabilista": the list the accountant sends, as Excel (also a Google Sheet downloaded as Excel or CSV), old Excel (.xls), CSV, or lines pasted from the e-mail, in any layout. The program finds the date, supplier, tax number, number and amount columns by their names or by their values, finds every invoice in the archive, ticks the ones found and lists the ones missing (with a copy button to ask the suppliers)
+- The list goes back to the accountant inside the zip, in its own layout, every row coloured with a status column: green sent (with the file name in the zip), red still missing. A copy stays in the same folder
+- A list that comes back coloured is read again: rows already sent, or that the accountant coloured green, are left out; red, yellow or uncoloured rows are looked for again
+- Units: optional registry data of their own (fração, artigo, descrição predial, use licence). A lease of a parking space or flat that is its own fração uses them instead of the building's
+- "Criar várias unidades": one kind, a name and a range of numbers (Lugar 1 to Lugar 15) and the usual rent, in one step. Names already used in the property are skipped
+
 Main: Settings in sub tabs
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
 - Definições has five sub tabs instead of one long page of cards: Empresa (company data and logo), Processos (types and references, mediator and deadlines, stages with their documents and tasks, own document types), Arquivo e nomes (folders, file names, automatic filing), Contratos e modelos (Word models and the clause library), Programa (setup, size on screen, backup and archive check, version and updates)

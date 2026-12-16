@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.4.1"
+APP_VERSION = "1.5.0"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -2438,6 +2438,58 @@ def invoices_api():
         if d["vat_amount"] is not None:
             tot["vat_out" if d["kind"] == "income" else "vat_in"] += d["vat_amount"]
     return jsonify(invoices=out, totals=tot)
+
+
+@app.route("/api/rentals/bulk", methods=["POST"])
+def rentals_bulk():
+    try:
+        return jsonify(core.bulk_units(request.get_json(force=True) or {}))
+    except ValueError as e:
+        return err(str(e))
+
+
+@app.route("/api/invoices/picked")
+def invoices_picked():
+    return jsonify(ids=core.picked_ids(), invoices=core.picked_list())
+
+
+@app.route("/api/invoices/picked", methods=["POST"])
+def invoices_pick():
+    b = request.get_json(force=True) or {}
+    try:
+        ids = core.picked_set(b.get("add") or [], b.get("remove") or [], bool(b.get("clear")))
+    except (TypeError, ValueError):
+        return err("err_value")
+    return jsonify(ids=ids)
+
+
+@app.route("/api/invoices/zip", methods=["POST"])
+def invoices_zip_api():
+    b = request.get_json(force=True) or {}
+    try:
+        r = core.invoices_zip(b.get("ids") or core.picked_ids(), b.get("label") or "", b.get("token") or "")
+    except ValueError as e:
+        return err(str(e))
+    except PermissionError:
+        return err("err_file_locked")
+    if b.get("clear", True):
+        core.picked_set(clear=True)
+    return jsonify(r)
+
+
+@app.route("/api/invoices/request", methods=["POST"])
+def invoices_request():
+    """The accountant's list: an uploaded file (Excel, CSV, text) or text pasted in the window."""
+    try:
+        f = request.files.get("file")
+        if f:
+            return jsonify(core.check_request(f.filename or "", f.read(), ""))
+        b = request.get_json(silent=True) or {}
+        return jsonify(core.check_request("", b"", b.get("text") or ""))
+    except ValueError as e:
+        return err(str(e))
+    except Exception as e:
+        return err("err_list_read", detail=repr(e))
 
 
 @app.route("/api/invoices/<int:doc_id>", methods=["POST"])

@@ -69,7 +69,8 @@ LEASE_FORM = [
     ]),
     ("lease_h_place", [
         ("unit_name", "Designação (Quarto 2, Lugar 14, 1.º Esq.)", "Name (Room 2, Space 14, 1st left)", "text", {}),
-        ("address", "Morada", "Address", "text", {}), ("parish", "Freguesia", "Parish", "text", {}), ("municipality", "Concelho", "Municipality", "text", {}),
+        ("address", "Morada", "Address", "text", {}), ("fracao", "Fração autónoma (letra)", "Unit letter (fração)", "text", {}),
+        ("parish", "Freguesia", "Parish", "text", {}), ("municipality", "Concelho", "Municipality", "text", {}),
         ("artigo", "Artigo matricial", "Tax article", "text", {}), ("descricao", "Descrição predial n.º", "Land registry number", "text", {}),
         ("registry", "Conservatória do Registo Predial de", "Land registry office of", "text", {}),
         ("lic_number", "Licença de utilização n.º", "Use licence number", "text", {}), ("lic_date", "Data da licença", "Licence date", "date", {}),
@@ -449,10 +450,11 @@ def context(kind, d, s):
         lead = {"room": f"o quarto {('designado por ' + name) if name else '{unit_name}'}, com o uso partilhado das partes comuns indicadas na cláusula {{c:partes}}, situado no imóvel sito em ",
                 "flat": f"a fração {name + ' ' if name else ''}destinada a habitação, sita em ",
                 "house": f"a moradia {name + ' ' if name else ''}destinada a habitação, sita em ",
-                "parking": f"o lugar de estacionamento {('n.º ' + name) if name else '{unit_name}'}, situado no parque do prédio sito em ",
+                "parking": f"o lugar de estacionamento {('designado por ' + name) if name else '{unit_name}'}, situado no parque do prédio sito em ",
                 "shop": f"a loja {name + ' ' if name else ''}sita em ", "storage": f"a arrecadação {name + ' ' if name else ''}sita em ",
                 "other": f"o espaço {name + ' ' if name else ''}sito em "}[k if k in UNIT_KINDS else "other"]
-        ctx["locado"] = lead + (where or "{address}") + mat_txt
+        frac = f", correspondente à fração autónoma designada pela letra {d['fracao']}" if d.get("fracao") else ""
+        ctx["locado"] = lead + (where or "{address}") + frac + mat_txt
         lic = []
         if d.get("lic_number"):
             lic.append(f"O locado dispõe da licença de utilização n.º {d['lic_number']}" + (f", emitida em {ct.fmt_date(d['lic_date'])}" if d.get("lic_date") else "")
@@ -955,6 +957,10 @@ def prefill(kind, pid=None, rid=None, person_id=None):
                 d.update(person_fields(dict(x), {"lease": "t_", "end": "t_", "cpcv": "o_"}.get(kind, "c_")))
     finally:
         con.close()
+    if r and kind in ("lease", "end"):                # a unit that is its own fração: its registry data, not the building's
+        for k, dk in (("unit_fracao", "fracao"), ("unit_artigo", "artigo"), ("unit_descricao", "descricao"), ("unit_lic", "lic_number")):
+            if r.get(k):
+                d[dk] = r[k]
     co = s.get("company") or {}
     d["court"] = d.get("court") or (co.get("city") or "")
     d["place"] = d.get("place") or (co.get("city") or "")

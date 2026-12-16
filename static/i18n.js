@@ -1862,3 +1862,46 @@ Object.assign(T.pt, {stab_company: "Empresa", stab_procs: "Processos", stab_file
 Object.assign(T.en, {stab_company: "Company", stab_procs: "Processes", stab_files: "Archive and names", stab_contracts: "Contracts and models", stab_program: "Program"});
 Object.assign(T.pt, {set_custom_help: "Crie-os em Arquivo > Entrada: escreva o nome e escolha \"Guardar como novo tipo\"."});
 Object.assign(T.en, {set_custom_help: "Make them in Archive > Inbox: type the name and choose \"Save as a new kind\"."});
+// V1.5: invoices asked for by the accountant
+Object.assign(T.pt, {inv_any_year: "Todos os anos", inv_search2: "Procurar: fornecedor, NIF, número, valor, categoria...", inv_picked_n: "{n} fatura(s) marcada(s)",
+  inv_show_picked: "Ver só as marcadas", inv_show_all: "Ver a pesquisa", inv_zip: "Zip para o contabilista", inv_clear: "Limpar marcas", inv_pick_all: "Marcar todas as da lista",
+  inv_pick_help: "Marque as faturas que o contabilista pediu. As marcas ficam guardadas enquanto procura outras, muda de separador ou fecha o programa.",
+  req_open: "Lista do contabilista", inv_clear_q: "Tirar a marca a todas as faturas marcadas?", inv_zip_done: "Zip pronto", inv_zip_n: "{n} fatura(s) no zip, com a lista em Excel.",
+  inv_zip_nofile: "{n} sem ficheiro no arquivo", req_reply_done: "A lista do contabilista vai também no zip, colorida: verde enviada (com o nome do ficheiro), vermelho em falta. Fica uma cópia na mesma pasta.",
+  req_still_missing: "{n} fatura(s) continuam em falta: estão na lista colorida e no e-mail.", inv_mail: "Escrever e-mail ao contabilista",
+  inv_mail_help: "O e-mail abre já escrito. Junte o zip a partir da pasta que se abre com Abrir a pasta.", inv_mail_subject: "Faturas pedidas",
+  inv_mail_body: "Bom dia,\n\nSeguem em anexo as {n} faturas pedidas, com a lista.\n\nCumprimentos", req_mail_missing: "Ainda em falta:",
+  req_title: "Lista do contabilista", req_help: "Excel (também uma Google Sheet descarregada como Excel ou CSV), CSV, ou linhas coladas do e-mail. Pode ter qualquer formato: o programa encontra as colunas de data, fornecedor, NIF, número e valor. As faturas encontradas ficam marcadas.",
+  req_drop: "Largue aqui o ficheiro da lista, ou clique para o escolher", req_paste: "Ou cole a lista aqui (uma fatura por linha)", req_paste_ph: "Galp FT 2025/1234 60,00 14/03/2025\nRestaurante O Forno 38,50 02/02/2026",
+  req_check: "Verificar", req_nothing: "Escolha um ficheiro ou cole a lista.", req_result: "Resultado da lista", req_summary: "{t} faturas na lista: {f} encontradas e marcadas, {m} em falta.",
+  req_sk_sent: "{n} já tinham sido enviadas (estavam a verde com o estado Enviada).", req_sk_done: "{n} estavam marcadas como resolvidas pelo contabilista (a verde) e ficaram de fora.",
+  req_found: "Encontradas", req_check_me: "confirme", req_missing: "Em falta", req_after: "Pode procurar e marcar mais faturas antes de fazer o zip. As em falta: peça uma cópia ao fornecedor (Copiar lista em falta).",
+  req_zip: "Fazer o zip e devolver a lista colorida", req_copy: "Copiar lista em falta",
+  err_list_xls: "Este Excel é do formato antigo (.xls). Abra-o e guarde como .xlsx, ou instale o programa completo desta versão.", err_list_format: "Guarde a lista como Excel (.xlsx) ou CSV e tente de novo.",
+  err_list_empty: "Não foi encontrada nenhuma fatura nessa lista.", err_list_gone: "A lista já não está em memória: verifique-a de novo.", err_list_read: "Não foi possível ler essa lista."});
+Object.assign(T.en, {inv_any_year: "All years", inv_search2: "Search: supplier, tax number, number, amount, category...", inv_picked_n: "{n} invoice(s) ticked",
+  inv_show_picked: "Show only the ticked ones", inv_show_all: "Back to the search", inv_zip: "Zip for the accountant", inv_clear: "Clear ticks", inv_pick_all: "Tick every invoice in the list",
+  inv_pick_help: "Tick the invoices the accountant asked for. The ticks stay while you search for others, change tab or close the program.",
+  req_open: "Accountant's list", inv_clear_q: "Untick all ticked invoices?", inv_zip_done: "Zip ready", inv_zip_n: "{n} invoice(s) in the zip, with the Excel list.",
+  inv_zip_nofile: "{n} have no file in the archive", req_reply_done: "The accountant's list is in the zip too, coloured: green sent (with the file name), red missing. A copy stays in the same folder.",
+  req_still_missing: "{n} invoice(s) are still missing: they are in the coloured list and the e-mail.", inv_mail: "Write the e-mail to the accountant",
+  inv_mail_help: "The e-mail opens already written. Attach the zip from the folder that Open folder shows.", inv_mail_subject: "Requested invoices",
+  inv_mail_body: "Hello,\n\nPlease find attached the {n} invoices you asked for, with the list.\n\nBest regards", req_mail_missing: "Still missing:",
+  req_title: "Accountant's list", req_help: "Excel (also a Google Sheet downloaded as Excel or CSV), CSV, or lines pasted from the e-mail. Any layout: the program finds the date, supplier, tax number, number and amount columns. Invoices found get ticked.",
+  req_drop: "Drop the list file here, or click to choose it", req_paste: "Or paste the list here (one invoice per line)", req_paste_ph: "Galp FT 2025/1234 60.00 14/03/2025\nO Forno restaurant 38.50 02/02/2026",
+  req_check: "Check", req_nothing: "Choose a file or paste the list.", req_result: "Result of the list", req_summary: "{t} invoices in the list: {f} found and ticked, {m} missing.",
+  req_sk_sent: "{n} had already been sent (green with the status Sent).", req_sk_done: "{n} were marked as resolved by the accountant (green) and were left out.",
+  req_found: "Found", req_check_me: "check", req_missing: "Missing", req_after: "You can search and tick more invoices before making the zip. For the missing ones, ask the supplier for a copy (Copy missing list).",
+  req_zip: "Make the zip and send the list back coloured", req_copy: "Copy missing list",
+  err_list_xls: "This Excel is the old format (.xls). Open it and save as .xlsx, or install the full program of this version.", err_list_format: "Save the list as Excel (.xlsx) or CSV and try again.",
+  err_list_empty: "No invoice was found in that list.", err_list_gone: "The list is no longer in memory: check it again.", err_list_read: "That list could not be read."});
+Object.assign(T.pt, {bu_many: "Criar várias", bu_title: "Criar várias unidades", bu_name: "Nome", bu_name_def: "Lugar", bu_name_room: "Quarto", bu_name_storage: "Arrecadação",
+  bu_from: "Do número", bu_to: "Ao número", bu_rent: "Renda habitual", bu_make: "Criar", bu_example: "{a} a {b}: {n} unidades, todas livres.", bu_done: "{n} unidades criadas.",
+  bu_skipped: "{n} já existiam e ficaram como estavam.",
+  ul_title: "Registo próprio desta unidade (opcional)", ul_fracao: "Fração", ul_artigo: "Artigo matricial", ul_desc: "Descrição predial", ul_lic: "Licença de utilização",
+  ul_help: "Quando a unidade é uma fração com registo próprio (um lugar de estacionamento, um apartamento), o contrato de arrendamento usa estes dados em vez dos do imóvel."});
+Object.assign(T.en, {bu_many: "Create many", bu_title: "Create many units", bu_name: "Name", bu_name_def: "Space", bu_name_room: "Room", bu_name_storage: "Storage",
+  bu_from: "From number", bu_to: "To number", bu_rent: "Usual rent", bu_make: "Create", bu_example: "{a} to {b}: {n} units, all vacant.", bu_done: "{n} units created.",
+  bu_skipped: "{n} already existed and were left as they were.",
+  ul_title: "This unit's own registry data (optional)", ul_fracao: "Unit letter (fração)", ul_artigo: "Tax article", ul_desc: "Land registry number", ul_lic: "Use licence",
+  ul_help: "When the unit is a fração with its own registry (a parking space, a flat), the lease uses these instead of the property's."});
