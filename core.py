@@ -1278,7 +1278,9 @@ def known_parties(con):
         if not name:
             continue
         hit = next((v for v in out.values() if v["tax"] and same_tax(v["tax"], r["tax_key"])), None)
-        if not hit:
+        if hit:
+            hit["name"] = name                        # the name saved in Fornecedores wins over the one on old invoices
+        else:
             out[r["tax_key"].upper()] = {"name": name, "tax": r["tax_key"], "category": ""}
     return sorted(out.values(), key=lambda x: x["name"].lower())
 
@@ -3835,8 +3837,8 @@ def invoices_xlsx(docs, title):
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
     lang = get_settings().get("ui_lang") or "pt"
-    head = (["Data", "Tipo", "Fornecedor ou cliente", "NIF", "Número", "Total (€)", "IVA (€)", "Categoria", "Processo", "Ficheiro"] if lang == "pt" else
-            ["Date", "Kind", "Supplier or client", "Tax number", "Number", "Total (€)", "VAT (€)", "Category", "Process", "File"])
+    head = (["Data", "Tipo", "Fornecedor ou cliente", "NIF", "Número", "Total (€)", "IVA (€)", "Categoria", "Processo", "Pago", "Ficheiro"] if lang == "pt" else
+            ["Date", "Kind", "Supplier or client", "Tax number", "Number", "Total (€)", "VAT (€)", "Category", "Process", "Paid", "File"])
     wb = Workbook()
     ws = wb.active
     ws.title = title[:31]
@@ -3845,17 +3847,60 @@ def invoices_xlsx(docs, title):
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="000000")
     for d in docs:
-        ws.append([d.get("doc_date") or "", ("Despesa" if d.get("kind") == "expense" else "Receita") if lang == "pt" else d.get("kind"),
+        try:
+            dd = datetime.strptime((d.get("doc_date") or "")[:10], "%Y-%m-%d")
+        except ValueError:
+            dd = d.get("doc_date") or ""
+        ws.append([dd, ("Despesa" if d.get("kind") == "expense" else "Receita") if lang == "pt" else d.get("kind"),
                    d.get("party_name") or "", d.get("party_tax") or "", d.get("number") or "",
                    abs(d["amount"]) if d.get("amount") is not None else None, abs(d["vat_amount"]) if d.get("vat_amount") is not None else None,
-                   d.get("category") or "", d.get("ref") or "", d.get("_zipname") or ""])
-    for col, w in zip("ABCDEFGHIJ", (12, 10, 34, 13, 20, 12, 10, 20, 26, 50)):
+                   d.get("category") or "", d.get("ref") or "", ("Sim" if lang == "pt" else "Yes") if d.get("paid") else "",
+                   d.get("_zipname") or d.get("rel_path") or ""])
+    for col, w in zip("ABCDEFGHIJK", (12, 10, 34, 13, 20, 12, 10, 20, 26, 7, 50)):
         ws.column_dimensions[col].width = w
     for r in ws.iter_rows(min_row=2, min_col=6, max_col=7):
         for c in r:
             c.number_format = "#,##0.00"
+    dfmt = {"MDY": "mm/dd/yyyy", "YMD": "yyyy-mm-dd"}.get(get_settings().get("date_format"), "dd/mm/yyyy")
+    for (c,) in ws.iter_rows(min_row=2, min_col=1, max_col=1):
+        c.number_format = dfmt
     ws.freeze_panes = "A2"
     return wb
+
+
+def invoices_bulk(ids, changes):
+    """The same change given to several filed invoices: kind, category, process, paid, supplier or client. Each invoice
+    keeps its own number, date and amounts. Returns how many changed and the ones that could not change."""
+    keep = {k: v for k, v in (changes or {}).items() if k in ("kind", "category", "property_id", "paid", "party_name", "party_tax")}
+    if not keep:
+        raise ValueError("err_nothing_changed")
+    if keep.get("kind") not in (None, "expense", "income"):
+        raise ValueError("err_value")
+    done, failed = 0, []
+    for i in [int(x) for x in ids or []]:
+        try:
+            update_document(i, dict(keep))
+            done += 1
+        except (ValueError, PermissionError) as e:
+            failed.append({"id": i, "error": str(e) if isinstance(e, ValueError) else "err_file_locked"})
+    return {"changed": done, "failed": failed}
+
+
+def invoices_list_xlsx(ids, label=""):
+    """An Excel list of the invoices shown or chosen, in the export folder."""
+    s = get_settings()
+    want = [int(x) for x in ids or []]
+    by = {d["id"]: d for d in list_invoices()}
+    docs = [by[i] for i in want if i in by]
+    if not docs:
+        raise ValueError("err_nothing_to_export")
+    lang = s.get("ui_lang") or "pt"
+    wb = invoices_xlsx(docs, "Faturas" if lang == "pt" else "Invoices")
+    brand_xlsx(wb)
+    base = clean_part(f"{'Lista de faturas' if lang == 'pt' else 'Invoice list'} {datetime.now().strftime('%Y-%m-%d %H%M')}{(' ' + label) if label else ''}", " ")
+    path = unique_path(export_dir(s), base, ".xlsx")
+    wb.save(path)
+    return {"path": path, "count": len(docs)}
 
 
 def invoices_zip(ids, label="", token=""):

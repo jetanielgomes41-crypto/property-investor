@@ -4,6 +4,23 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.5.4
+Main: Supplier autofill fixed in Entrada, Faturas tab reworked
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Fixed: in Entrada, typing a supplier you already have now offers the name as you type and fills its NIF and last category. Typing a known NIF fills the name. Works with one invoice or several selected
+- Fixed: the same suggestions in the Faturas edit window and in process expenses
+- Fixed: a supplier renamed in Fornecedores is offered with the new name straight away
+- Fixed: opening an invoice from Faturas now lets the arrows go through the whole list
+- Faturas: search works as you type (supplier, NIF, number, amount, category)
+- Faturas: click any column title to sort (date, supplier, number, category, process, total, paid)
+- Faturas: category filter, and a "Por verificar" filter with counts: no amount, no NIF, no number, not paid, repeated (same supplier and number twice). Missing NIF and repeated invoices are marked in red in the list
+- Faturas: Pago column, one click marks an invoice paid or not paid
+- Faturas: ticked invoices can be changed together (expense or income, supplier, NIF, category, process, paid). Anything left on "Manter" stays as it is
+- Faturas: Excel button for the list shown, and one for the ticked invoices. Excel lists now have a Pago column and real dates the accountant can sort
+- Faturas: the edit window has paid, a note, "Ver documento" and Remove (with undo)
+- Faturas: long lists show 200 at a time with "Mostrar mais", so years of invoices open fast
+- Faturas: invoices without an amount are counted under the totals, with a link to see them
+
 ## V1.5.3
 Main: Edit several invoices at once in Entrada
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

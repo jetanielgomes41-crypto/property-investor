@@ -1921,3 +1921,28 @@ Object.assign(T.en, {tab_parties: "Suppliers", pa_search: "Search supplier or cl
   err_party: "Type the name.", err_tax: "That tax number is not valid."});
 Object.assign(T.pt, {q_various: "(vários)", q_many_help: "O que escrever aqui vale para todas as selecionadas. Um campo vazio não muda nada. O número e o total de cada uma ficam como estão: abra uma de cada vez para os mudar."});
 Object.assign(T.en, {q_various: "(various)", q_many_help: "What you type here goes to all the selected ones. An empty field changes nothing. Each one's number and total stay: open them one by one to change those."});
+/* V1.5.4: Faturas */
+Object.assign(T.pt, {
+  inv_excel: "Excel", inv_cat_all: "Todas as categorias", inv_chk_all: "Por verificar: nada", inv_chk_noamt: "Sem valor",
+  inv_chk_notax: "Sem NIF", inv_chk_nonum: "Sem número", inv_chk_unpaid: "Por pagar", inv_chk_dup: "Repetidas",
+  inv_bulk: "Alterar as escolhidas", inv_noamt_note: "{n} fatura(s) sem valor não entram nos totais.", inv_see: "Ver",
+  inv_no_nif: "sem NIF", inv_dup_mark: "repetida?", inv_paid_toggle: "Clique para marcar como pago ou por pagar",
+  inv_more: "Mostrar mais ({n} por mostrar)", inv_none_filter: "Nenhuma fatura com este filtro neste período.",
+  inv_excel_done: "Lista em Excel com {n} faturas guardada na pasta de exportação.",
+  inv_bulk_help: "O que escolher aqui passa para todas as faturas escolhidas. O que ficar em \"Manter\" ou vazio não muda. Número, data e valores de cada uma ficam como estão.",
+  inv_keep: "Manter", inv_bulk_apply: "Aplicar a {n} faturas", err_nothing_changed: "Escolha pelo menos uma coisa para mudar.",
+  inv_bulk_done: "{n} faturas alteradas", inv_bulk_failed: "{n} não mudaram (ficheiro aberto noutro programa?)",
+  inv_view_file: "Ver documento", inv_removed: "Fatura retirada. Pode desfazer."
+});
+Object.assign(T.en, {
+  inv_excel: "Excel", inv_cat_all: "All categories", inv_chk_all: "To check: nothing", inv_chk_noamt: "No amount",
+  inv_chk_notax: "No tax number", inv_chk_nonum: "No number", inv_chk_unpaid: "Not paid", inv_chk_dup: "Repeated",
+  inv_bulk: "Change the ticked ones", inv_noamt_note: "{n} invoice(s) without an amount are not in the totals.", inv_see: "See",
+  inv_no_nif: "no tax number", inv_dup_mark: "repeated?", inv_paid_toggle: "Click to mark as paid or not paid",
+  inv_more: "Show more ({n} not shown)", inv_none_filter: "No invoice with this filter in this period.",
+  inv_excel_done: "Excel list with {n} invoices saved in the export folder.",
+  inv_bulk_help: "What you choose here goes to every ticked invoice. Anything left on \"Keep\" or empty does not change. Each one keeps its number, date and amounts.",
+  inv_keep: "Keep", inv_bulk_apply: "Apply to {n} invoices", err_nothing_changed: "Choose at least one thing to change.",
+  inv_bulk_done: "{n} invoices changed", inv_bulk_failed: "{n} did not change (file open in another program?)",
+  inv_view_file: "See document", inv_removed: "Invoice removed. You can undo."
+});

@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.5.3"
+APP_VERSION = "1.5.4"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -2489,6 +2489,26 @@ def invoices_zip_api():
     if b.get("clear", True):
         core.picked_set(clear=True)
     return jsonify(r)
+
+
+@app.route("/api/invoices/bulk", methods=["POST"])
+def invoices_bulk_api():
+    b = request.get_json(force=True) or {}
+    try:
+        return jsonify(core.invoices_bulk(b.get("ids") or [], b.get("set") or {}))
+    except ValueError as e:
+        return err(str(e))
+
+
+@app.route("/api/invoices/xlsx", methods=["POST"])
+def invoices_xlsx_api():
+    b = request.get_json(force=True) or {}
+    try:
+        return jsonify(core.invoices_list_xlsx(b.get("ids") or [], b.get("label") or ""))
+    except ValueError as e:
+        return err(str(e))
+    except PermissionError:
+        return err("err_file_locked")
 
 
 @app.route("/api/invoices/request", methods=["POST"])
