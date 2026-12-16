@@ -4,6 +4,14 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.5.1
+Main: Entrada shows invoices as invoices again
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Fixed: in Arquivo > Entrada, an invoice read as an invoice (tax QR code or text) only offered the kinds of document. It now opens with its fields: expense or income, supplier, tax number, number, date, category, total, VAT, process
+- More invoices from the same supplier waiting in Entrada: copy category and process to them, select them all, or file them all in one go, as in the full list
+- Double click on a small preview at the bottom (or on the large one) opens the full editor with every field; the "Todos os campos" button does the same
+- The small previews of invoices say expense or income and the supplier
+
 ## V1.5.0
 Main: Invoices asked for by the accountant, and units with their own registry
 Install: Full install (Windows Setup file or FULL zip, Mac FULL zip) to read old .xls lists; the Update file works for everything else. Archive and data stay

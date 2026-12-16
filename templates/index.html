@@ -321,6 +321,7 @@ tr.ir .dupline{color:#FF4040}
 .tsug .ts{padding:8px 12px;cursor:pointer}
 .tsug .ts.on,.tsug .ts:hover{background:#2a0000}
 .qfoot{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap;position:sticky;bottom:0;background:var(--black,#000);padding:10px 0;border-top:1px solid var(--line);z-index:2}
+.qfoot .btn{padding:9px 12px;font-size:12px}
 .step .sn.warn,.step.past .sn.warn,.step.now .sn.warn{background:#FFB000;border-color:#FFB000;color:#000}
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 10px}
 .chips button{background:#111;border:1px solid var(--shadow);color:var(--glacier);border-radius:14px;padding:4px 12px;font-size:12.5px;cursor:pointer}
@@ -3251,7 +3252,11 @@ function renderQueue() {
   const tbtn = k => `<button class="${dt === k ? "on" : ""}" data-k="${k}">${esc(propTypeName(k))}</button>`;
   const stg = p ? stagesOf(p) : (S.all_stages || []);
   const common = ["photos", "id_owner", "id_client", "despesa", "fatura_comissao", "prop_other"];
-  const isInv = INV_TYPES.includes(dt);
+  // An invoice read as one (from its tax QR code or its text) is shown as one: supplier, tax number, number, date, total, VAT
+  const famInv = !many && r && f.family === "invoice";
+  const isInv = INV_TYPES.includes(dt) || famInv;
+  const dtInv = famInv ? (f.kind === "income" ? "fatura_comissao" : "despesa") : dt;
+  const grp = !many && isInv && qCur ? sameParty(qCur).filter(x => files.includes(x)) : [];
   const groups = stg.map(x => { const ks = (S.prop_types || []).map(y => y[0]).filter(k => !common.includes(k) && (p ? typeStage(k, p) === x : ptype(k)[1] === x));
     return ks.length ? `<div class="qgroup">${esc(stageName(x))}</div><div class="qtypes">${ks.map(tbtn).join("")}</div>` : ""; }).join("");
   const ready = tg.filter(fn => !rows[fn].item.reading && !rows[fn].need.length);
@@ -3275,21 +3280,26 @@ function renderQueue() {
         ${rid ? `<div class="muted small">${t(dt === "despesa" ? "rt_q_expense_help" : dt === "fatura_comissao" ? "rt_q_fee_help" : "rt_q_doc_help")}</div>` : ""}
 
         <h3>${t("queue_what")}</h3>
-        ${isInv && !many ? `<div class="qtypes">${INV_TYPES.map(tbtn).join("")}<button data-k="">${t("inv_not_invoice")}</button></div>` : `
+        ${isInv && !many ? `<div class="qtypes">${INV_TYPES.map(k => `<button class="${dtInv === k ? "on" : ""}" data-k="${k}">${esc(t(famInv ? (k === "despesa" ? "expense" : "income") : "") || propTypeName(k))}</button>`).join("")}<button data-k="">${t("inv_not_invoice")}</button></div>` : `
         <div class="tsearch"><input type="text" id="qType" autocomplete="off" placeholder="${esc(t("type_search_ph"))}" value="${esc(dt ? propTypeName(dt) : "")}">
           <div class="tsug" id="qSug" style="display:none"></div></div>
         <div class="qtypes" style="margin-top:8px">${common.map(tbtn).join("")}</div>`}
         ${isInv && !many ? "" : `<button class="btn link" id="qAllTypes" style="margin-top:6px">${qShowAll ? t("types_hide") : t("types_all")}</button>
         ${qShowAll ? groups : ""}`}
         ${isInv && !many ? `<div class="grid2" style="margin-top:10px">
-            <div><label>${t(dt === "despesa" ? "exp_supplier" : "inv_client")} *</label><input type="text" id="qSup" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}"></div>
+            <div><label>${t(dtInv === "despesa" ? "exp_supplier" : "inv_client")} *</label><input type="text" id="qSup" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}"></div>
             <div><label>NIF</label><input type="text" id="qTax" value="${esc(f.party_tax || "")}"></div>
             <div><label>${t("inv_number")}</label><input type="text" id="qNum" value="${esc(f.number || "")}"></div>
             <div><label>${t("col_date")}</label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
+            ${famInv ? `<div><label>${t("category")}</label><input type="text" id="qCat2" list="qCats" value="${esc(f.category || "")}"><datalist id="qCats">${categoryList()}</datalist></div>` : ""}
             ${dt === "despesa" ? `<div><label>${t("exp_cat")}</label><select id="qCat">${(S.exp_cats || []).map(k => `<option value="${k}" ${f.exp_cat === k ? "selected" : ""}>${esc(cats[k] || k)}</option>`).join("")}</select></div>` : "<div></div>"}
             <div><label>${t("inv_total")} (€)</label><input type="text" id="qAmt" value="${esc(f.total || "")}"></div>
             <div><label>${t("inv_vat")} (€)</label><input type="text" id="qVat" value="${esc(f.vat || "")}"></div></div>
-            ${f.source === "at_qr" ? `<div class="muted small">${t("inv_from_qr")}</div>` : ""}` : ""}
+            ${f.source === "at_qr" ? `<div class="muted small">${t("inv_from_qr")}</div>` : ""}
+            ${grp.length ? `<div class="notice same" style="margin-top:10px"><b>${esc(t("same_party").replace("{n}", grp.length).replace("{p}", f.party_short || f.party_tax))}</b>
+              <div class="actions" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost small" id="qgCopy">${t("same_copy")}</button>
+              <button class="btn ghost small" id="qgSel">${t("q_same_sel")}</button>
+              <button class="btn small" id="qgFile">${t("same_file").replace("{n}", grp.length + 1)}</button></div></div>` : ""}` : ""}
         ${!many && r && !r.item.reading && !isInv ? `<div class="grid2" style="margin-top:10px">
           <div><label>${t("issue_date")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
           <div><label>${t("valid_until")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qExp" placeholder="${datePh()}" value="${esc(fmtD(f.expires || ""))}"></div>
@@ -3298,14 +3308,14 @@ function renderQueue() {
           <button class="btn" id="qFile" ${ready.length && !filing ? "" : "disabled"}>${many ? t("queue_file_n").replace("{n}", ready.length) : t("file_this")} <span class="kbd">Enter</span></button>
           <button class="btn ghost" id="qDiscard">${t("discard")}${many ? " (" + qSel.size + ")" : ""}</button>
           ${!many && qCur && /\.pdf$/i.test(qCur) && pages > 1 ? `<button class="btn ghost" id="qSplit">${t("split_pages").replace("{n}", pages)}</button>` : ""}
-          ${!many ? `<button class="btn link" id="qFull">${t("queue_more_fields")}</button>` : ""}</div>
+          ${!many ? `<button class="btn ghost" id="qFull">${t("q_all_fields")}</button>` : ""}</div>
         ${!many && r && r.need.length && !r.item.reading ? `<div class="muted small" style="margin-top:8px">${esc(needText(r))}</div>` : ""}
       </div>
     </div>
     <div class="qstrip" id="qStrip">${files.map(fn => { const x = rows[fn], pp = propById(x.f.property_id || uploadProp[fn]);
       return `<div class="qth ${fn === qCur && !many ? "cur" : ""} ${qSel.has(fn) ? "sel" : ""} ${x.item.reading ? "reading" : !x.need.length ? "ready" : ""}" data-fn="${esc(fn)}" title="${esc(fn)}">
         <img loading="lazy" src="/preview/inbox/${encodeURIComponent(fn)}?w=150&m=${encodeURIComponent(x.item.modified)}">
-        <div class="ql">${x.item.reading ? t("reading_one") : x.f.doc_type ? esc(propTypeName(x.f.doc_type)) : "?"}</div><div class="ql muted">${pp ? esc(pp.ref) : "&ndash;"}</div></div>`; }).join("")}</div>`;
+        <div class="ql">${x.item.reading ? t("reading_one") : x.f.family === "invoice" ? esc(t(x.f.kind === "income" ? "income" : "expense")) + (x.f.party_short ? " | " + esc(x.f.party_short) : "") : x.f.doc_type ? esc(propTypeName(x.f.doc_type)) : "?"}</div><div class="ql muted">${pp ? esc(pp.ref) : "&ndash;"}</div></div>`; }).join("")}</div>`;
   if (!many && qCur && rows[qCur]) {
     showPages($("qPv"), "file=" + encodeURIComponent(qCur), "/preview/inbox/" + encodeURIComponent(qCur) + "?m=" + encodeURIComponent(rows[qCur].item.modified));
     $("qPv").ondblclick = () => qFullView();
@@ -3322,10 +3332,41 @@ function renderQueue() {
       renderQueue(); return; }
     tg.forEach(fn => { rows[fn].f.rental_id = null; setProp(fn, +v || null); }); renderQueue();
   };
-  $("queuePage").querySelectorAll(".qtypes button").forEach(b => b.onclick = () => { undoRows(t("bulk_type"), tg); tg.forEach(fn => setDocType(fn, b.dataset.k)); renderQueue(); });
+  $("queuePage").querySelectorAll(".qtypes button").forEach(b => b.onclick = () => {
+    undoRows(t("bulk_type"), tg);
+    if (famInv) {                                   // an invoice: expense, income, or not an invoice after all
+      const k = b.dataset.k;
+      if (k) setFamily(f, k === "despesa" ? "expense" : "income");
+      else { setFamily(f, "property"); f.doc_type = ""; }
+      readyTick(r); renderQueue(); return;
+    }
+    tg.forEach(fn => setDocType(fn, b.dataset.k)); renderQueue(); });
+  bindF0("qCat2", e => { f.category = e.target.value; });
+  if ($("qgCopy")) $("qgCopy").onclick = () => {
+    undoRows(t("same_copy"), grp);
+    grp.forEach(fn => { const o = rows[fn].f; o.category = f.category || o.category; o.exp_cat = f.exp_cat || o.exp_cat; o.paid = f.paid; o.kind = f.kind;
+      o.property_id = f.property_id || o.property_id; o.company_id = f.company_id; });
+    toast(t("same_copied").replace("{n}", grp.length)); renderQueue();
+  };
+  if ($("qgSel")) $("qgSel").onclick = () => { qSel = new Set([qCur, ...grp]); renderQueue(); };
+  if ($("qgFile")) $("qgFile").onclick = async () => {
+    const all = [qCur, ...grp], before = snapRows(all);
+    f.guessed = false; recheck(r);
+    grp.forEach(fn => { const o = rows[fn].f;
+      Object.assign(o, {party_short: f.party_short, party_name: f.party_name || f.party_short, party_tax: f.party_tax || o.party_tax, tax_valid: f.tax_valid,
+        guessed: false, kind: f.kind, family: f.family, company_id: f.company_id, category: o.category || f.category, exp_cat: o.exp_cat || f.exp_cat,
+        doc_type: f.family === "property" ? f.doc_type : (o.doc_type || f.doc_type), property_id: o.property_id || f.property_id});
+      recheck(rows[fn]); });
+    const ready = all.filter(fn => !rows[fn].item.reading && !rows[fn].need.filter(n => n !== "dup").length && rows[fn].status !== "duplicate");
+    const wait = all.length - ready.length;
+    if (!ready.length) { restoreRows(before); toast(t("same_none_ready"), true); return; }
+    if (!await confirmBox(t("same_file_q").replace("{n}", ready.length) + (wait ? " " + t("same_wait").replace("{n}", wait) : ""), t("file_selected"))) { restoreRows(before); return; }
+    qSel = new Set(); await fileRows(ready, false); qCur = null; renderQueue();
+  };
   if ($("qAllTypes")) $("qAllTypes").onclick = () => { qShowAll = !qShowAll; renderQueue(); };
   if ($("qType")) typeSearch($("qType"), $("qSug"), p, async k => { undoRows(t("bulk_type"), tg); tg.forEach(fn => setDocType(fn, k)); renderQueue(); });
   const bindF = (id, fn2) => $(id) && ($(id).onchange = fn2);
+  function bindF0(id, fn2) { if ($(id)) $(id).onchange = fn2; }
   bindF("qAmt", e => { f.total = e.target.value; recheck(r); });
   bindF("qCat", e => { f.exp_cat = e.target.value; });
   bindF("qProv", e => { f.provider = e.target.value; });
@@ -3346,6 +3387,7 @@ function renderQueue() {
     else { qSel = new Set(); qCur = fn; }
     qLast = fn; renderQueue();
   });
+  $("qStrip").querySelectorAll(".qth").forEach(el => el.ondblclick = () => { qSel = new Set(); qCur = el.dataset.fn; qFullView(); });
   const cur = $("qStrip").querySelector(".qth.cur"); if (cur) cur.scrollIntoView({block: "nearest", inline: "center"});
 }
 /* Type the kind of document: matching kinds appear as you type (in any of the words of their name), arrows and Enter

@@ -1905,3 +1905,6 @@ Object.assign(T.en, {bu_many: "Create many", bu_title: "Create many units", bu_n
   bu_skipped: "{n} already existed and were left as they were.",
   ul_title: "This unit's own registry data (optional)", ul_fracao: "Unit letter (fração)", ul_artigo: "Tax article", ul_desc: "Land registry number", ul_lic: "Use licence",
   ul_help: "When the unit is a fração with its own registry (a parking space, a flat), the lease uses these instead of the property's."});
+Object.assign(T.pt, {q_same_sel: "Selecionar todas", q_all_fields: "Todos os campos (duplo clique)"});
+Object.assign(T.en, {q_same_sel: "Select them all", q_all_fields: "All fields (double click)"});
+Object.assign(T.pt, {q_all_fields: "Todos os campos"}); Object.assign(T.en, {q_all_fields: "All fields"});
