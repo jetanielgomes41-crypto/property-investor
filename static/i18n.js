@@ -1946,3 +1946,44 @@ Object.assign(T.en, {
   inv_bulk_done: "{n} invoices changed", inv_bulk_failed: "{n} did not change (file open in another program?)",
   inv_view_file: "See document", inv_removed: "Invoice removed. You can undo."
 });
+/* V1.5.5: accountant's list columns */
+Object.assign(T.pt, {
+  req_cols: "Colunas lidas", req_col_none: "Nenhuma",
+  req_cols_help: "Se o programa leu uma coluna errada, escolha aqui qual é a data, o NIF, o número da fatura, o ATCUD, o nome e o valor, e leia outra vez. Uma coluna com número e ATCUD juntos pode ser escolhida para os dois.",
+  req_reread: "Ler outra vez com estas colunas"
+});
+Object.assign(T.en, {
+  req_cols: "Columns read", req_col_none: "None",
+  req_cols_help: "If the program read a wrong column, choose here which one is the date, tax number, invoice number, ATCUD, name and amount, then read again. A column holding both number and ATCUD can be chosen for both.",
+  req_reread: "Read again with these columns"
+});
+Object.assign(T.pt, {
+  inv_intro: "Todas as faturas arquivadas, de despesa e de receita, de todos os anos: as que vieram do Invoice Archive e as arquivadas na Entrada. Procure, verifique o que falta, marque as que o contabilista pede e envie-as num zip.",
+  inv_empty_all: "Ainda não há faturas no arquivo. Traga-as do Invoice Archive ou arquive-as na Entrada.",
+  inv_elsewhere: "Há {n} faturas no arquivo fora deste filtro.", inv_see_all: "Ver todas"
+});
+Object.assign(T.en, {
+  inv_intro: "Every filed invoice, expense and income, of every year: the ones brought from Invoice Archive and the ones filed in Entrada. Search, check what is missing, tick what the accountant asks for and send it in a zip.",
+  inv_empty_all: "No invoices in the archive yet. Bring them from Invoice Archive or file them in Entrada.",
+  inv_elsewhere: "There are {n} invoices in the archive outside this filter.", inv_see_all: "See all"
+});
+Object.assign(T.pt, {req_bar: "{f} encontradas e marcadas, {m} em falta.", req_see: "Ver resultado", req_close: "Fechar lista",
+  req_close_q: "Fechar a lista do contabilista? As {n} faturas que ela marcou ficam desmarcadas. As faturas não mudam."});
+Object.assign(T.en, {req_bar: "{f} found and ticked, {m} missing.", req_see: "See result", req_close: "Close list",
+  req_close_q: "Close the accountant's list? The {n} invoices it ticked are unticked. The invoices themselves do not change."});
+Object.assign(T.pt, {arq_open: "Abrir pasta do arquivo", show_in_folder: "Mostrar na pasta",
+  q_saved_at: "Guardado {t}", q_draft_h: "Já tem dados escritos, guardados até arquivar", q_back_list: "Voltar à lista", q_focus: "Ecrã inteiro",
+  q_focus_help: "Esc volta à lista. O que escrever fica guardado."});
+Object.assign(T.en, {arq_open: "Open archive folder", show_in_folder: "Show in folder",
+  q_saved_at: "Saved {t}", q_draft_h: "Has data typed in, kept until filed", q_back_list: "Back to the list", q_focus: "Full screen",
+  q_focus_help: "Esc goes back to the list. What you type is kept."});
+Object.assign(T.pt, {q_groups: "Mesmo fornecedor:", q_group_h: "Clique para selecionar todos deste fornecedor e editá-los juntos",
+  q_n_ready: "{n} prontas", q_ready_all: "Arquivar todas as prontas ({n})", q_ready_q: "Arquivar já os {n} documentos que têm tudo preenchido? Os outros ficam na Entrada.",
+  q_hint: "Encontrei «{p}» no texto de mais {n} documento(s) da Entrada.", q_hint_apply: "Dar este fornecedor aos {n}", q_hint_see: "Só selecionar para ver", q_hint_no: "Não são deste"});
+Object.assign(T.en, {q_groups: "Same supplier:", q_group_h: "Click to select all of this supplier and edit them together",
+  q_n_ready: "{n} ready", q_ready_all: "File all ready ones ({n})", q_ready_q: "File now the {n} documents that have everything filled in? The others stay in Entrada.",
+  q_hint: "I found \"{p}\" in the text of {n} more document(s) in Entrada.", q_hint_apply: "Give this supplier to the {n}", q_hint_see: "Only select them to look", q_hint_no: "Not this supplier"});
+Object.assign(T.pt, {q_view_strip: "Ver miniaturas em baixo", q_view_list: "Ver lista à esquerda", q_ck_h: "Marcar para trabalhar vários de uma vez", q_n_sel: "{n} marcados"});
+Object.assign(T.en, {q_view_strip: "Small previews at the bottom", q_view_list: "List on the left", q_ck_h: "Tick to work on several at once", q_n_sel: "{n} ticked"});
+Object.assign(T.pt, {queue_page_help: "Clique abre o documento, duplo clique abre em ecrã inteiro. Marque as caixas (ou arraste por cima) para tratar vários de uma vez. Enter arquiva."});
+Object.assign(T.en, {queue_page_help: "Click opens the document, double click opens it full screen. Tick the boxes (or drag over them) to handle several at once. Enter files."});

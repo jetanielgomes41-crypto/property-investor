@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.5.4"
+APP_VERSION = "1.5.5"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -806,6 +806,42 @@ def already_filed(con, r, path, sug):
     return {"id": hits[0]["id"], "party": d["party_name"], "number": d["number"], "date": d["doc_date"], "sent": bool(d["sent_at"])}
 
 
+@app.route("/api/inbox/similar", methods=["POST"])
+def inbox_similar_api():
+    """Entrada files whose read text has this supplier's NIF, or every word of its name: the program offers to give
+    them the same supplier. Files already showing that NIF or name are left out by the caller."""
+    b = request.get_json(force=True) or {}
+    stop = {"lda", "sa", "unipessoal", "limitada", "com", "das", "dos", "de", "da", "do", "e", "the", "ltd"}
+    words = [w for w in core.plain(b.get("name") or "").replace(",", " ").replace(".", " ").split() if len(w) >= 3 and w not in stop]
+    tax = re.sub(r"\D", "", b.get("tax") or "")[-9:]
+    skip = set(b.get("exclude") or [])
+    if not words and len(tax) < 9:
+        return jsonify(files=[])
+    out = []
+    for (fn, _sz, _mt), r in list(read_cache.items()):
+        if fn in skip or not r:
+            continue
+        text = r.get("text") or ""
+        if not text:
+            continue
+        hit = len(tax) == 9 and tax in re.sub(r"[\s.\-]", "", text)
+        if not hit and words:
+            pt = " " + re.sub(r"[^a-z0-9]+", " ", core.plain(text)) + " "
+            hit = all((" " + w + " ") in pt for w in words)
+        if hit:
+            out.append(fn)
+    return jsonify(files=sorted(set(out)))
+
+
+@app.route("/api/inbox/draft", methods=["POST"])
+def inbox_draft_api():
+    b = request.get_json(force=True) or {}
+    try:
+        return jsonify(ok=True, at=core.draft_set(b.get("file"), b.get("modified"), b.get("f")))
+    except ValueError as e:
+        return err(str(e))
+
+
 @app.route("/api/inbox")
 def inbox_api():
     force = request.args.get("force") == "1"
@@ -869,6 +905,16 @@ def inbox_api():
                 it["need"] = [n for n in it["need"] if n != "property"]
     finally:
         con.close()
+    try:
+        drafts = core.drafts_load(s)
+        for it in out:
+            dr = drafts.get(it["file"])
+            if dr and not it["reading"] and int(dr.get("modified") or 0) == it["modified"]:
+                it["draft"], it["draft_at"] = dr.get("f") or {}, dr.get("at") or ""
+        if drafts and not pending:
+            core.drafts_prune({fn for fn, _p, _sz, _mt in files} | {it["file"] for it in out})
+    except Exception as e:
+        print("drafts:", e, flush=True)
     for k in list(read_cache):
         if k not in live:
             read_cache.pop(k, None)
@@ -2519,6 +2565,14 @@ def invoices_request():
         if f:
             return jsonify(core.check_request(f.filename or "", f.read(), ""))
         b = request.get_json(silent=True) or {}
+        if b.get("forget"):                        # the list closed in Faturas: nothing of it is kept
+            core.REQ.pop(b["forget"], None)
+            return jsonify(ok=True)
+        if b.get("token"):                         # the same list read again with the columns the user chose
+            rq = core.REQ.get(b["token"])
+            if not rq:
+                raise ValueError("err_list_gone")
+            return jsonify(core.check_request(rq["name"], rq.get("data") or b"", rq.get("text") or "", b.get("cols") or {}))
         return jsonify(core.check_request("", b"", b.get("text") or ""))
     except ValueError as e:
         return err(str(e))

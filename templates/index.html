@@ -49,6 +49,8 @@ tr.picked td{background:#1d0f0f}
 .subnav.on{display:flex}
 .subnav button{white-space:nowrap;background:none;border:none;color:var(--glacier);font-family:var(--sub);font-weight:700;font-size:13px;padding:11px 14px 9px;cursor:pointer;border-bottom:3px solid transparent;text-transform:uppercase;letter-spacing:.5px}
 .subnav button:hover{color:var(--white)}
+.subnav .subopen{text-transform:none;letter-spacing:0;font-family:var(--body);font-weight:400;color:var(--glacier);text-decoration:underline}
+@media (max-width:760px){.subnav .subopen{display:none}}
 .subnav button.on{color:var(--white);border-bottom-color:var(--red)}
 .gsearch{position:relative;flex:none}
 .gsearch input{width:220px;background:var(--panel2);color:var(--white);border:1px solid var(--line);padding:7px 10px;border-radius:4px;font-size:14px}
@@ -174,6 +176,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px 20px;margin-bottom:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 16px}
+.rqcols{margin:6px 0 10px;border:1px solid var(--line);border-radius:6px;padding:8px 12px}.rqcols summary{cursor:pointer;font-size:13px}.rqcols .grid3>div{min-width:0}
+@media (max-width:700px){.rqcols .grid3{grid-template-columns:1fr 1fr}}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 16px}
 .big{font-family:var(--title);font-size:30px;color:var(--white)}
 .comp{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid #1a1a1a}
@@ -291,7 +295,8 @@ tr.ir .dupline{color:#FF4040}
 .propform .grid3>div,.propform .grid2>div{min-width:0}
 /* V2: board, process screen */
 .board{display:flex;gap:12px;padding:14px 20px 20px;overflow-x:auto;flex:1;min-height:0;align-items:flex-start}
-.qpage{display:flex;flex-direction:column;flex:1;min-height:0;padding:12px 20px 0}
+.qpage{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;max-width:100%;overflow:hidden;padding:12px 20px 0}
+#v-queue{min-width:0;max-width:100%}
 .qhead{display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .qmain{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;flex:1;min-height:0}
 .qpv{background:#050505;border:1px solid var(--line);border-radius:6px;min-height:0;display:flex;cursor:zoom-in;position:relative}
@@ -308,7 +313,7 @@ tr.ir .dupline{color:#FF4040}
 .qtypes button:hover{border-color:var(--glacier)}
 .qtypes button.on{background:var(--red);border-color:var(--red)}
 .qgroup{font-size:11px;color:var(--glacier);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px;font-family:var(--sub);font-weight:700}
-.qstrip{display:flex;gap:8px;overflow-x:auto;padding:10px 0 12px;border-top:1px solid var(--line);margin-top:10px;flex:none}
+.qstrip{display:flex;gap:8px;overflow-x:auto;min-width:0;max-width:100%;padding:10px 0 12px;border-top:1px solid var(--line);margin-top:10px;flex:none}
 .qth{flex:none;width:96px;border:2px solid #222;border-radius:5px;padding:4px;cursor:pointer;background:#0a0a0a;user-select:none}
 .qth img{width:100%;height:110px;object-fit:cover;object-position:top;background:#fff;border-radius:2px;pointer-events:none}
 .qth .ql{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
@@ -316,6 +321,33 @@ tr.ir .dupline{color:#FF4040}
 .qth.sel{border-color:var(--red);background:#1a0000}
 .qth.ready .ql{color:#00B050}
 .qth.reading{opacity:.5}
+.qth{position:relative}.qth .qdr{display:none;position:absolute;top:6px;right:6px;background:var(--red);color:#fff;font-size:11px;line-height:1;padding:3px 4px;border-radius:3px;z-index:1}
+.qth.draft .qdr{display:block}
+.qmain.qlistmode{grid-template-columns:250px minmax(0,1fr) 400px}
+.qlist{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:6px;background:#0a0a0a}
+.qlhead{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 8px;border-bottom:1px solid var(--line);flex:none}
+.qlhead label.check{margin:0;font-size:12px}
+.qlitems{overflow-y:auto;min-height:0;flex:1;padding:6px;display:flex;flex-direction:column;gap:4px}
+.qlitems .qth{width:auto;display:grid;grid-template-columns:18px 40px minmax(0,1fr);gap:8px;align-items:center;padding:4px 6px}
+.qlitems .qth img{width:40px;height:52px}
+.qlitems .qth .qtx{min-width:0}.qth .qfnm{display:none}.qlitems .qth .qfnm{display:block;font-size:10px}.qlitems .qth .ql{margin:0}
+.qth .qck{position:absolute;top:5px;left:5px;z-index:2;margin:0;width:16px;height:16px;cursor:pointer;accent-color:var(--red)}
+.qlitems .qth .qck{position:static}
+body.qfocus .qlist{display:none!important}
+body.qfocus .qmain.qlistmode{grid-template-columns:minmax(0,1fr) 460px}
+@media (max-width:1180px){.qmain.qlistmode{grid-template-columns:210px minmax(0,1fr) 340px}}
+@media (max-width:900px){.qmain.qlistmode{grid-template-columns:1fr;grid-template-rows:170px auto auto}.qmain.qlistmode .qpv{min-height:360px}}
+.qgroups{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-2px 0 10px;flex:none}
+.qgchip{background:#111;border:1px solid #333;color:var(--white);border-radius:14px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:var(--body)}
+.qgchip:hover{border-color:var(--glacier)}.qgchip.on{border-color:var(--red);background:#1a0000}.qgchip .ok{color:#00B050}
+body.qfocus .qgroups{display:none!important}
+.qlasso{position:fixed;border:1px solid var(--red);background:rgba(255,0,0,.12);z-index:50;pointer-events:none}
+body.qfocus header,body.qfocus #subnav,body.qfocus .qhead,body.qfocus .qstrip{display:none!important}
+body.qfocus .qpage{padding-top:10px}
+body.qfocus .qmain{grid-template-columns:minmax(0,1fr) 460px}
+.qfbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex:none}
+.qfbar .qfn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:900px){body.qfocus .qmain{grid-template-columns:1fr}}
 /* a page is shown whole: as tall as the space allows, never wider than it */
 .qpv .pages img,.spvbox .pages img,.side .pv .pages img,.side2 .pv .pages img{max-height:100%;width:auto;max-width:100%;flex:none;object-fit:contain}
 .qpv .pages,.spvbox .pages,.side .pv .pages,.side2 .pv .pages{padding:10px}
@@ -523,6 +555,8 @@ table.bud td{padding-top:3px;padding-bottom:3px}
   <button data-s="parties"><span data-t="tab_parties">Suppliers</span></button>
   <button data-s="contracts"><span data-t="contracts">Contracts</span></button>
   <button data-s="people"><span data-t="tab_people">People</span></button>
+  <span style="flex:1"></span>
+  <button class="subopen" onclick="openPlace('library')"><span data-t="arq_open">Open archive folder</span></button>
 </div>
 <main>
   <!-- INBOX -->
@@ -833,11 +867,12 @@ function applyT() {
 
 /* ---------------------------------------------------------------- navigation */
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.v));
-document.querySelectorAll("#subnav button").forEach(b => b.onclick = () => show(b.dataset.s));
+document.querySelectorAll("#subnav button[data-s]").forEach(b => b.onclick = () => show(b.dataset.s));
 let curView = "board";
 const ARQ = ["queue", "archive", "invoices", "parties", "contracts", "people"];
 let lastArq = "";
 function show(v) {
+  if (qFocus && v !== "queue") qFocusSet(false, true);
   curView = v;
   if (v === "sort" || v === "orph") { openQueue(v === "sort" ? sortPid : "none"); return; }
   if (v === "files") { show(lastArq || "queue"); return; }
@@ -1280,7 +1315,12 @@ async function loadInboxNow() {
         rows[it.file].preset = true; delete uploadPreset[it.file]; autoExpiry(f);
       }
       if (!it.reading && f.family === "property") { const r = rows[it.file]; recheck(r); r.checked = !r.need.length && !r.status; }
-      if (!it.reading && f.family !== "property" && f.party_tax && !f.known && f.tax_valid !== false && S.settings.online_lookup && (!f.party_name || f.guessed)) queueLookup(it.file);
+      const rw = rows[it.file];
+      if (!it.reading && it.draft && Object.keys(it.draft).length) {      // what was typed before: back as it was left
+        Object.assign(rw.f, it.draft); rw.draftAt = it.draft_at || ""; rw.autoTried = true;
+        recheck(rw); rw.checked = !rw.need.length && !rw.status;
+      } else if (!it.reading && f.family !== "property" && f.party_tax && !f.known && f.tax_valid !== false && S.settings.online_lookup && (!f.party_name || f.guessed)) queueLookup(it.file);
+      rw._saved = it.reading ? undefined : JSON.stringify(rw.f);
       changed = true;
     }
   }
@@ -3261,6 +3301,7 @@ function renderQueue() {
   const all = queueFiles(""), files = queueFiles(qFilter);
   if (qFilter && !files.length && all.length) { qFilter = ""; return renderQueue(); }
   if (!files.includes(qCur)) qCur = files.find(fn => !rows[fn].item.reading) || files[0] || null;
+  if (qFocus && !qCur) qFocusSet(false, true);
   qSel = new Set([...qSel].filter(fn => files.includes(fn)));
   const counts = {};
   all.forEach(fn => { const k = String(rows[fn].f.property_id || uploadProp[fn] || "none"); counts[k] = (counts[k] || 0) + 1; });
@@ -3297,17 +3338,36 @@ function renderQueue() {
     r.item.read && r.item.read.ocr ? t("read_ocr") : ""].filter(Boolean).join(" | ") : "";
   const cats = (S.exp_cat_names || {})[L] || (S.exp_cat_names || {}).en || {};
   const pages = r && r.item.read ? r.item.read.pages || 1 : 1;
+  const qItems = files.map(fn => { const x = rows[fn], pp = propById(x.f.property_id || uploadProp[fn]);
+      return `<div class="qth ${fn === qCur && !many ? "cur" : ""} ${qSel.has(fn) ? "sel" : ""} ${x.item.reading ? "reading" : !x.need.length ? "ready" : ""} ${x.draftAt ? "draft" : ""}" data-fn="${esc(fn)}" title="${esc(fn)}">
+        <input type="checkbox" class="qck" title="${esc(t("q_ck_h"))}" ${qSel.has(fn) ? "checked" : ""}><span class="qdr" title="${esc(t("q_draft_h"))}">✎</span><img loading="lazy" draggable="false" src="/preview/inbox/${encodeURIComponent(fn)}?w=150&m=${encodeURIComponent(x.item.modified)}">
+        <div class="qtx"><div class="ql">${x.item.reading ? t("reading_one") : x.f.family === "invoice" ? esc(t(x.f.kind === "income" ? "income" : "expense")) + (x.f.party_short ? " | " + esc(x.f.party_short) : "") : x.f.doc_type ? esc(propTypeName(x.f.doc_type)) : "?"}</div><div class="ql muted">${pp ? esc(pp.ref) : "&ndash;"}</div><div class="ql muted qfnm">${esc(fn)}</div></div></div>`; }).join("");
+  const allTicked = files.length && files.every(fn => qSel.has(fn));
   $("queuePage").innerHTML = `
     <div class="qhead"><h1 class="ptitle" style="margin:0">${t("tab_queue")} <span class="muted">${files.length}</span></h1>
       <select id="qFilter" style="width:auto;max-width:360px">${opts}</select><span class="grow" style="flex:1"></span>
       <span class="muted small">${t("queue_page_help")}</span>
+      <button class="btn ghost small" id="qViewBtn">${qView === "list" ? t("q_view_strip") : t("q_view_list")}</button>
+      ${!many && qCur ? `<button class="btn ghost small" onclick="qFocusSet(true)">&#x2922; ${t("q_focus")}</button>` : ""}
       <button class="btn ghost small" onclick="document.getElementById('picker').click()">${t("add_files")}</button></div>
-    <div class="qmain">
+    ${qGroupsHTML(files)}
+    ${qFocus && !many && qCur ? `<div class="qfbar"><button class="btn ghost small" id="qfBack">&larr; ${t("q_back_list")}</button>
+      <button class="btn ghost small" id="qfPrev" ${files.indexOf(qCur) <= 0 ? "disabled" : ""}>&lsaquo;</button>
+      <span class="small">${files.indexOf(qCur) + 1} / ${files.length}</span>
+      <button class="btn ghost small" id="qfNext" ${files.indexOf(qCur) >= files.length - 1 ? "disabled" : ""}>&rsaquo;</button>
+      <span class="qfn muted small">${esc(qCur)}</span><span class="muted small">${t("q_focus_help")}</span></div>` : ""}
+    <div class="qmain ${qView === "list" ? "qlistmode" : ""}">
+      ${qView === "list" ? `<div class="qlist"><div class="qlhead"><label class="check"><input type="checkbox" id="qAllCk" ${allTicked ? "checked" : ""}> ${t("select_all")}</label>
+        <span class="muted small">${qSel.size > 1 ? t("q_n_sel").replace("{n}", qSel.size) : ""}</span></div><div class="qlitems" id="qStrip">${qItems}</div></div>` : ""}
       <div class="qpv" id="qPv">${many ? `<div class="spvnone muted" style="margin:auto">${t("queue_many").replace("{n}", qSel.size)}</div>` : ""}</div>
       <div class="qform">
-        ${many ? `<h2 style="margin:0">${t("queue_many_h").replace("{n}", qSel.size)}</h2>` : `<div class="muted small">${esc(qCur || "")}</div>
+        ${many ? `<h2 style="margin:0">${t("queue_many_h").replace("{n}", qSel.size)}</h2>` : `<div class="muted small" style="display:flex;gap:8px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(qCur || "")}</span><span id="qSaved" style="color:#00B050">${r && r.draftAt ? esc(t("q_saved_at").replace("{t}", r.draftAt.slice(11))) : ""}</span></div>
           ${r && r.item.reading ? `<div class="notice">${t("reading_one")}</div>` : ""}${guess ? `<div class="muted small">${esc(guess)}</div>` : ""}
-          ${r && r.status === "duplicate" ? `<div class="notice same">${t("already_filed")}</div>` : ""}${r && r.status === "error" ? `<div class="notice">${esc(r.msg || "")}</div>` : ""}`}
+          ${r && r.status === "duplicate" ? `<div class="notice same">${t("already_filed")}</div>` : ""}${r && r.status === "error" ? `<div class="notice">${esc(r.msg || "")}</div>` : ""}
+            ${qHint && qHint.fn === qCur && qHint.files.length ? `<div class="notice same" style="margin:6px 0 4px"><b>${esc(t("q_hint").replace("{n}", qHint.files.length).replace("{p}", qHint.name || qHint.tax))}</b>
+              <div class="actions" style="margin-top:8px;flex-wrap:wrap"><button class="btn small" id="qhApply">${t("q_hint_apply").replace("{n}", qHint.files.length)}</button>
+              <button class="btn ghost small" id="qhSee">${t("q_hint_see")}</button><button class="btn link" id="qhNo">${t("q_hint_no")}</button></div></div>` : ""}
+`}
         <h3>${t("process")}</h3>
         <select id="qProp" class="${pid || rid || invAny ? "" : "warn"}" title="${invAny ? esc(t("inv_proc_help")) : ""}">${!pid && !rid && many && !invAny ? `<option value="">${t("choose_property")}</option>` : ""}${invAny ? `<option value="0" ${!pid && !rid ? "selected" : ""}>${t("inv_no_proc")}</option>` : ""}${propOptions(rid ? null : pid, !invAny).replace('<option value="">' + t("choose_property") + "</option>", invAny ? "" : '<option value="">' + t("choose_property") + "</option>")}${rentOpts}${invAny ? `<option value="new">+ ${t("proc_new")}</option>` : ""}</select>
         ${rid ? `<div class="muted small">${t(dt === "despesa" ? "rt_q_expense_help" : dt === "fatura_comissao" ? "rt_q_fee_help" : "rt_q_doc_help")}</div>` : ""}
@@ -3356,10 +3416,7 @@ function renderQueue() {
         ${!many && r && r.need.length && !r.item.reading ? `<div class="muted small" style="margin-top:8px">${esc(needText(r))}</div>` : ""}
       </div>
     </div>
-    <div class="qstrip" id="qStrip">${files.map(fn => { const x = rows[fn], pp = propById(x.f.property_id || uploadProp[fn]);
-      return `<div class="qth ${fn === qCur && !many ? "cur" : ""} ${qSel.has(fn) ? "sel" : ""} ${x.item.reading ? "reading" : !x.need.length ? "ready" : ""}" data-fn="${esc(fn)}" title="${esc(fn)}">
-        <img loading="lazy" src="/preview/inbox/${encodeURIComponent(fn)}?w=150&m=${encodeURIComponent(x.item.modified)}">
-        <div class="ql">${x.item.reading ? t("reading_one") : x.f.family === "invoice" ? esc(t(x.f.kind === "income" ? "income" : "expense")) + (x.f.party_short ? " | " + esc(x.f.party_short) : "") : x.f.doc_type ? esc(propTypeName(x.f.doc_type)) : "?"}</div><div class="ql muted">${pp ? esc(pp.ref) : "&ndash;"}</div></div>`; }).join("")}</div>`;
+    ${qView === "strip" ? `<div class="qstrip" id="qStrip">${qItems}</div>` : ""}`;
   partyLists();
   if (!many && qCur && rows[qCur]) {
     showPages($("qPv"), "file=" + encodeURIComponent(qCur), "/preview/inbox/" + encodeURIComponent(qCur) + "?m=" + encodeURIComponent(rows[qCur].item.modified));
@@ -3427,8 +3484,15 @@ function renderQueue() {
   bindF("qAmt", e => { f.total = e.target.value; recheck(r); });
   bindF("qCat", e => { f.exp_cat = e.target.value; });
   bindF("qProv", e => { f.provider = e.target.value; });
-  bindF("qSup", e => { f.party_short = f.party_name = e.target.value.trim(); f.guessed = false; partyFromName(f, f.party_short); recheck(r); renderQueue(); });
-  bindF("qTax", e => { f.party_tax = e.target.value.trim(); f.tax_valid = undefined; autofillParty(f, "tax", f.party_tax); recheck(r); renderQueue(); });
+  bindF("qSup", e => { f.party_short = f.party_name = e.target.value.trim(); f.guessed = false; partyFromName(f, f.party_short); recheck(r); renderQueue(); qLookSimilar(qCur); });
+  if ($("qhApply")) $("qhApply").onclick = () => qHintApply(false);
+  if ($("qhSee")) $("qhSee").onclick = () => qHintApply(true);
+  if ($("qhNo")) $("qhNo").onclick = () => { qHintNo.add(qHint.fn + "|" + (qHint.name || qHint.tax)); qHint = null; renderQueue(); };
+  document.querySelectorAll(".qgchip").forEach(b => b.onclick = () => { const g = qGroups(files).find(x => x.key === b.dataset.k); if (g) { qSel = new Set(g.files); renderQueue(); } });
+  if ($("qgReady")) $("qgReady").onclick = async () => { const rd = qReadyFiles(files);
+    if (!rd.length || !await confirmBox(t("q_ready_q").replace("{n}", rd.length), t("q_ready_all").replace("{n}", rd.length))) return;
+    qSel = new Set(); await fileRows(rd, false); renderQueue(); };
+  bindF("qTax", e => { f.party_tax = e.target.value.trim(); f.tax_valid = undefined; autofillParty(f, "tax", f.party_tax); recheck(r); renderQueue(); qLookSimilar(qCur); });
   bindF("qNum", e => { f.number = e.target.value.trim(); });
   bindF("qVat", e => { f.vat = e.target.value.trim(); });
   bindF("qDate", e => { const v = e.target.value.trim(); f.doc_date = v ? parseD(v) : ""; f.date_auto = false; autoExpiry(f); recheck(r); renderQueue(); });
@@ -3437,15 +3501,14 @@ function renderQueue() {
   $("qDiscard").onclick = async () => { const l = tg.slice(); qSel = new Set(); await discardRows(l); renderQueue(); };
   if ($("qSplit")) $("qSplit").onclick = () => qSplit(qCur, pages);
   if ($("qFull")) $("qFull").onclick = () => qFullView();
-  $("qStrip").querySelectorAll(".qth").forEach(el => el.onclick = ev => {
-    const fn = el.dataset.fn;
-    if (ev.shiftKey && qLast && files.includes(qLast)) { const a = files.indexOf(qLast), b = files.indexOf(fn); files.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => qSel.add(x)); if (qCur) qSel.add(qCur); }
-    else if (ev.ctrlKey || ev.metaKey) { if (!qSel.size && qCur) qSel.add(qCur); qSel.has(fn) ? qSel.delete(fn) : qSel.add(fn); }
-    else { qSel = new Set(); qCur = fn; }
-    qLast = fn; renderQueue();
-  });
-  $("qStrip").querySelectorAll(".qth").forEach(el => el.ondblclick = () => { qSel = new Set(); qCur = el.dataset.fn; qFullView(); });
-  const cur = $("qStrip").querySelector(".qth.cur"); if (cur) cur.scrollIntoView({block: "nearest", inline: "center"});
+  if ($("qViewBtn")) $("qViewBtn").onclick = () => { qView = qView === "list" ? "strip" : "list"; try { localStorage.setItem("pi_qview", qView); } catch (e) {} renderQueue(); };
+  if ($("qAllCk")) $("qAllCk").onchange = e => { qSel = e.target.checked ? new Set(files) : new Set(); if (qSel.size === 1) qCur = [...qSel][0]; renderQueue(); };
+  qLassoBind($("qStrip"));
+  if ($("qfBack")) {
+    const go = d => { const i = files.indexOf(qCur) + d; if (i >= 0 && i < files.length) { qCur = files[i]; renderQueue(); } };
+    $("qfBack").onclick = () => qFocusSet(false); $("qfPrev").onclick = () => go(-1); $("qfNext").onclick = () => go(1);
+  }
+  const cur = $("qStrip") && $("qStrip").querySelector(".qth.cur"); if (cur) cur.scrollIntoView({block: "nearest", inline: "nearest"});
 }
 /* Type the kind of document: matching kinds appear as you type (in any of the words of their name), arrows and Enter
    choose. A kind that does not exist yet can be saved for this business, and is then offered like the others. */
@@ -3494,6 +3557,50 @@ function typeSearch(inp, box, p, pick) {
     else if (e.key === "Escape") { box.style.display = "none"; }
   };
 }
+/* ---- the same supplier several times in Entrada: grouped at the top, ready ones filed in one go */
+function qReady(fn) { const x = rows[fn]; return x && !x.item.reading && !x.need.filter(n => n !== "dup").length && x.status !== "duplicate" && x.status !== "error"; }
+function qReadyFiles(files) { return files.filter(qReady); }
+function qGroups(files) {
+  const g = {};
+  files.forEach(fn => { const x = rows[fn]; if (!x || x.item.reading) return; const k = partyKey(x.f); if (!k) return;
+    (g[k] = g[k] || {key: k, name: x.f.party_short || x.f.party_name || x.f.party_tax, files: []}).files.push(fn); });
+  return Object.values(g).filter(x => x.files.length >= 2).sort((a, b) => b.files.length - a.files.length);
+}
+function qGroupsHTML(files) {
+  const gs = qGroups(files), rd = qReadyFiles(files);
+  if (!gs.length && rd.length < 2) return "";
+  return `<div class="qgroups">${gs.length ? `<span class="muted small">${t("q_groups")}</span>` : ""}
+    ${gs.slice(0, 12).map(g => { const n = g.files.filter(qReady).length;
+      return `<button class="qgchip ${g.files.every(fn => qSel.has(fn)) ? "on" : ""}" data-k="${esc(g.key)}" title="${esc(t("q_group_h"))}"><b>${esc(g.name || "?")}</b> ${g.files.length}${n ? ` <span class="ok">· ${t("q_n_ready").replace("{n}", n)}</span>` : ""}</button>`; }).join("")}
+    <span style="flex:1"></span>${rd.length ? `<button class="btn small" id="qgReady">${t("q_ready_all").replace("{n}", rd.length)}</button>` : ""}</div>`;
+}
+/* typing a supplier: the program looks for its name or NIF in the text of the other files and offers to give it to them */
+let qHint = null; const qHintNo = new Set();
+async function qLookSimilar(fn) {
+  const x = rows[fn]; if (!x) return;
+  const name = (x.f.party_short || "").trim(), tax = (x.f.party_tax || "").trim(), k = partyKey(x.f);
+  if (!name && !tax) return;
+  if (qHintNo.has(fn + "|" + (name || tax))) return;
+  let r; try { r = await api("/api/inbox/similar", {name, tax, exclude: [fn]}); } catch (e) { return; }
+  const files = (r.files || []).filter(o => rows[o] && !rows[o].item.reading && partyKey(rows[o].f) !== k
+    && !(rows[o].f.family === "property" && rows[o].f.sure && rows[o].f.doc_type && !INV_TYPES.includes(rows[o].f.doc_type)));
+  qHint = files.length ? {fn, name, tax, files} : null;
+  if (curView === "queue" && qCur === fn && !editingQueue()) renderQueue();
+}
+function qHintApply(onlySee) {
+  const h = qHint; if (!h || !rows[h.fn]) return;
+  const f = rows[h.fn].f;
+  if (!onlySee) {
+    undoRows(t("q_hint_apply").replace("{n}", h.files.length), h.files);
+    h.files.forEach(fn => { const o = rows[fn].f;
+      if (o.family !== "invoice" || o.kind !== f.kind) setFamily(o, f.kind || "expense");
+      Object.assign(o, {party_short: f.party_short, party_name: f.party_name || f.party_short, party_tax: f.party_tax || o.party_tax, tax_valid: f.tax_valid, guessed: false,
+        company_id: f.company_id || o.company_id, category: o.category || f.category, exp_cat: o.exp_cat || f.exp_cat});
+      recheck(rows[fn]); });
+    toast(t("same_copied").replace("{n}", h.files.length));
+  }
+  qHint = null; qSel = new Set([h.fn, ...h.files]); renderQueue(); draftSoon();
+}
 async function qFileNow() {
   const tg = qTargets().filter(fn => !rows[fn].item.reading && !rows[fn].need.length);
   if (!tg.length) { toast(t("queue_need"), true); return; }
@@ -3533,6 +3640,88 @@ function qZoomBind() {
   box.onpointermove = e => { if (!drag) return; const sc = box.querySelector(".pages"); sc.scrollLeft = drag.l - (e.clientX - drag.x); sc.scrollTop = drag.t - (e.clientY - drag.y); };
   box.onpointerup = box.onpointercancel = () => { drag = null; };
 }
+/* ---- Entrada drafts: every change typed or chosen for a file is saved to disk a moment later, so it is there after
+   switching documents, tabs or closing the program. Only files actually changed are written. */
+let draftT = null, draftBusy = false;
+function draftSoon() { clearTimeout(draftT); draftT = setTimeout(draftFlush, 600); }
+async function draftFlush() {
+  if (draftBusy) { draftSoon(); return; }
+  draftBusy = true;
+  try {
+    for (const fn of Object.keys(rows)) {
+      const r = rows[fn];
+      if (!r || r.item.reading || r._saved === undefined) continue;
+      const j = JSON.stringify(r.f);
+      if (j === r._saved) continue;
+      r._saved = j;
+      try { const x = await api("/api/inbox/draft", {file: fn, modified: r.item.modified, f: r.f}); r.draftAt = x.at; draftMark(fn); } catch (e) {}
+    }
+  } finally { draftBusy = false; }
+}
+function draftMark(fn) {
+  const el = document.querySelector(`#qStrip .qth[data-fn="${CSS.escape(fn)}"]`); if (el) el.classList.add("draft");
+  const sv = $("qSaved"); if (sv && fn === qCur && rows[fn]) sv.textContent = t("q_saved_at").replace("{t}", (rows[fn].draftAt || "").slice(11));
+}
+["input", "change", "click", "keyup"].forEach(ev => document.addEventListener(ev, () => {
+  if (["queue", "inbox", "sort", "orph"].includes(curView) && Object.keys(rows).length) draftSoon(); }, true));
+window.addEventListener("beforeunload", () => { clearTimeout(draftT); draftFlush(); });
+
+/* ---- full screen: the same form, bigger preview, no lists around it; Esc or "Back" returns to the list */
+let qFocus = false, qView = (() => { try { return localStorage.getItem("pi_qview") || "list"; } catch (e) { return "list"; } })();
+function qFocusSet(on, noRender) {
+  qFocus = !!on; document.body.classList.toggle("qfocus", qFocus);
+  if (on) qSel = new Set();
+  draftFlush();
+  if (!noRender && curView === "queue") renderQueue();
+}
+/* ---- drag a box over the previews to select them (Ctrl or Shift adds to the ones selected) */
+function qLassoBind(strip) {
+  if (!strip) return;
+  strip.onmousedown = ev => {
+    if (ev.button !== 0) return;
+    const el = ev.target.closest(".qth"), fn = el ? el.dataset.fn : null, onCk = ev.target.classList.contains("qck");
+    if (onCk) ev.preventDefault();                       // the tick is drawn by the program, not by the browser
+    const x0 = ev.clientX, y0 = ev.clientY, add = ev.ctrlKey || ev.metaKey || ev.shiftKey;
+    const base = new Set(add ? (qSel.size ? [...qSel] : (qCur ? [qCur] : [])) : []);
+    let box = null, hit = new Set();
+    const move = e => {
+      if (!box && Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) < 8) return;
+      e.preventDefault();
+      if (!box) { box = document.createElement("div"); box.className = "qlasso"; document.body.appendChild(box); }
+      const l = Math.min(x0, e.clientX), tp = Math.min(y0, e.clientY), w = Math.abs(e.clientX - x0), h = Math.abs(e.clientY - y0);
+      Object.assign(box.style, {left: l + "px", top: tp + "px", width: w + "px", height: h + "px"});
+      hit = new Set(base);
+      const live = $("qStrip");
+      (live || strip).querySelectorAll(".qth").forEach(it => { const b = it.getBoundingClientRect();
+        if (b.right > l && b.left < l + w && b.bottom > tp && b.top < tp + h) hit.add(it.dataset.fn);
+        it.classList.toggle("sel", hit.has(it.dataset.fn)); });
+      const sc = live || strip, sb = sc.getBoundingClientRect();
+      if (e.clientX > sb.right - 30) sc.scrollLeft += 24; else if (e.clientX < sb.left + 30) sc.scrollLeft -= 24;
+      if (e.clientY > sb.bottom - 30) sc.scrollTop += 24; else if (e.clientY < sb.top + 30) sc.scrollTop -= 24;
+    };
+    const up = e => {
+      document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up);
+      if (box) {
+        box.remove();
+        if (hit.size === 1) { qCur = [...hit][0]; qSel = new Set(); } else if (hit.size) qSel = hit;
+        renderQueue(); return;
+      }
+      if (fn) qPick(fn, e, onCk);
+    };
+    document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+  };
+}
+/* a click on a document of the list: open it; Ctrl adds or removes it; Shift takes the range; the tick box adds or
+   removes it from the documents worked on together; a double click opens it full screen */
+function qPick(fn, e, onCk) {
+  const files = queueFiles(qFilter);
+  if (!onCk && e.detail >= 2 && !e.ctrlKey && !e.metaKey && !e.shiftKey) { qSel = new Set(); qCur = fn; qFocusSet(true); return; }
+  if (onCk) { qSel.has(fn) ? qSel.delete(fn) : qSel.add(fn); if (qSel.size === 1) qCur = [...qSel][0]; }
+  else if (e.shiftKey && qLast && files.includes(qLast)) { const a = files.indexOf(qLast), b = files.indexOf(fn); files.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => qSel.add(x)); if (qCur) qSel.add(qCur); }
+  else if (e.ctrlKey || e.metaKey) { if (!qSel.size && qCur) qSel.add(qCur); qSel.has(fn) ? qSel.delete(fn) : qSel.add(fn); }
+  else { qSel = new Set(); qCur = fn; }
+  qLast = fn; renderQueue();
+}
 function qFullView() { if (!qCur) return; show("inbox"); setProcFilter(""); selFile = qCur; openFull(); sortReturn = "queue"; }
 async function qSplit(fn, pages) {
   const parts = await new Promise(res => {
@@ -3550,7 +3739,9 @@ async function qSplit(fn, pages) {
 document.addEventListener("keydown", e => {
   if (curView !== "queue" || $("modal").style.display === "flex" || $("pvModal").style.display === "flex") return;
   if (e.key === "Escape" && qSel.size) { qSel = new Set(); renderQueue(); return; }
+  if (e.key === "Escape" && qFocus) { e.preventDefault(); if (isTyping()) document.activeElement.blur(); qFocusSet(false); return; }
   if (isTyping()) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && !qFocus) { e.preventDefault(); const fs = queueFiles(qFilter); if (fs.length > 1) { qSel = new Set(fs); renderQueue(); } return; }
   if (e.key === "Enter") { e.preventDefault(); qFileNow(); }
   else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
     const files = queueFiles(qFilter), i = files.indexOf(qCur), j = i + (e.key === "ArrowRight" ? 1 : -1);
@@ -4372,7 +4563,7 @@ function yearOpts(sel) {
    category or by what still needs checking (no amount, no NIF, no number, not paid, the same invoice twice). Ticks are
    kept between searches for the accountant's zip; ticked invoices can be changed together or listed in Excel. */
 function ivInit() {
-  if (!IV) { const d = new Date(); IV = {year: d.getFullYear(), month: d.getMonth() + 1, kind: "", pid: "", q: "", only: false}; }
+  if (!IV) { const d = new Date(); IV = {year: "any", month: d.getMonth() + 1, kind: "", pid: "", q: "", only: false}; }
   IV.cat = IV.cat || ""; IV.chk = IV.chk || ""; IV.sort = IV.sort || "date"; IV.dir = IV.dir || -1; IV.limit = IV.limit || 200;
 }
 function ivDupKeys(list) {
@@ -4410,6 +4601,7 @@ async function renderInvoices() {
       <button class="btn ghost" onclick="ivExcel(false)" ${list.length ? "" : "disabled"}>${t("inv_excel")}</button>
       <button class="btn ghost" onclick="show('export')">${t("inv_to_accountant")}</button>
       <button class="btn ghost" onclick="iaOpen()">${t("ia_import")}</button></span></div>
+    <p class="muted small" style="margin:-6px 0 10px">${t("inv_intro")}</p>
     <div class="filters" style="margin-bottom:10px">
       <select id="ivY" style="width:auto"><option value="any" ${IV.year === "any" ? "selected" : ""}>${t("inv_any_year")}</option>${yearOpts(IV.year)}</select>
       <select id="ivM" style="width:auto" ${IV.year === "any" ? "disabled" : ""}>${periodOpts(IV.month)}</select>
@@ -4420,6 +4612,11 @@ async function renderInvoices() {
       <select id="ivX" style="width:auto;max-width:220px" class="${IV.chk ? "warn" : ""}"><option value="">${t("inv_chk_all")}</option>
         ${chkOpt("noamt", t("inv_chk_noamt"))}${chkOpt("notax", t("inv_chk_notax"))}${chkOpt("nonum", t("inv_chk_nonum"))}${chkOpt("unpaid", t("inv_chk_unpaid"))}${chkOpt("dup", t("inv_chk_dup"))}</select>
       <input type="text" id="ivQ" value="${esc(IV.q)}" placeholder="${esc(t("inv_search2"))}" style="flex:1;min-width:160px" autocomplete="off"></div>
+    ${IV.req ? `<div class="notice" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <b>${t("req_open")}${IV.req.name ? ": " + esc(IV.req.name) : ""}</b>
+      <span class="small">${t("req_bar").replace("{f}", IV.req.found.length).replace("{m}", IV.req.missing.length)}</span><span style="flex:1"></span>
+      <button class="btn ghost small" onclick="reqResult(IV.req)">${t("req_see")}</button>
+      <button class="btn ghost small" onclick="reqClose()">${t("req_close")}</button></div>` : ""}
     <div class="pickbar ${picked.size ? "on" : ""}">
       ${picked.size ? `<b>${t("inv_picked_n").replace("{n}", picked.size)}</b>
         <button class="btn small ${IV.only ? "" : "ghost"}" onclick="IV.only = !IV.only; renderInvoices()">${t(IV.only ? "inv_show_all" : "inv_show_picked")}</button>
@@ -4445,7 +4642,7 @@ async function renderInvoices() {
         <td onclick="event.stopPropagation()"><button class="btn link ivPaid" data-id="${d.id}" title="${esc(t("inv_paid_toggle"))}" style="${+d.paid ? "" : "color:var(--shadow)"}">${+d.paid ? "✓ " + t("yes") : t("no")}</button></td>
         <td onclick="event.stopPropagation()"><button class="btn link" onclick="invEdit(${d.id})">${t("edit")}</button></td></tr>`).join("")}</tbody></table></div>
       ${list.length > shown.length ? `<div style="text-align:center;margin-top:10px"><button class="btn ghost small" onclick="IV.limit += 300; renderInvoices()">${t("inv_more").replace("{n}", list.length - shown.length)}</button></div>` : ""}`
-      : `<p class="muted small">${IV.chk || IV.cat ? t("inv_none_filter") : t("inv_none")}</p>`}
+      : `<div class="notice" id="ivEmpty" style="margin-top:6px">${IV.chk || IV.cat ? t("inv_none_filter") : t("inv_none")}</div>`}
     <p class="muted small" style="margin-top:10px">${t("inv_help")}</p></div>`;
   const re = () => { IV.only = false; IV.limit = 200; renderInvoices(); };
   $("ivY").onchange = e => { IV.year = e.target.value; re(); };
@@ -4476,6 +4673,13 @@ async function renderInvoices() {
     renderInvoices();
   };
   window._ivList = base; window._ivShown = list;
+  if (!list.length && $("ivEmpty")) {                   // nothing here: say whether other periods or filters have invoices
+    let all = []; try { all = (await api("/api/invoices")).invoices; } catch (e) {}
+    const el = $("ivEmpty"); if (!el) return;
+    if (!all.length) el.innerHTML = `${t("inv_empty_all")} <button class="btn link" onclick="iaOpen()">${t("ia_import")}</button> | <button class="btn link" onclick="show('queue')">${t("tab_queue")}</button>`;
+    else if (IV.year !== "any" || IV.kind || IV.pid || IV.q || IV.cat || IV.chk || IV.only)
+      el.innerHTML = `${esc(el.textContent)} ${t("inv_elsewhere").replace("{n}", all.length)} <button class="btn link" onclick="IV = null; ivInit(); renderInvoices()">${t("inv_see_all")}</button>`;
+  }
 }
 async function ivExcel(onlyPicked) {
   let ids;
@@ -4541,7 +4745,7 @@ async function renderParties() {
 }
 function partyInvoices(key) {
   const x = (window._parties || []).find(p => p.key === key); if (!x) return;
-  if (!IV) { const d = new Date(); IV = {year: d.getFullYear(), month: d.getMonth() + 1, kind: "", pid: "", q: "", only: false}; }
+  ivInit();
   IV.year = "any"; IV.q = x.tax || x.name; IV.only = false; IV.cat = ""; IV.chk = ""; IV.limit = 200; show("invoices");
 }
 function partyEdit(key) {
@@ -4586,7 +4790,7 @@ async function ivZip() {
   renderInvoices();
 }
 function reqLine(it) {
-  return [it.name, it.nif, it.number, it.date ? fmtD(it.date) : "", it.amount != null ? fmtMoney(it.amount) + " €" : ""].filter(Boolean).join(" | ");
+  return [it.name, it.nif, it.number, it.atcud ? "ATCUD " + it.atcud : "", it.date ? fmtD(it.date) : "", it.amount != null ? fmtMoney(it.amount) + " €" : ""].filter(Boolean).join(" | ");
 }
 /* The accountant's list: an Excel file (or a Google Sheet downloaded as Excel or CSV), a CSV, or lines pasted from
    the e-mail. Found invoices are ticked; the missing ones are listed; the list goes back coloured with the zip. */
@@ -4611,19 +4815,46 @@ function reqOpen() {
   $("rqDrop").ondrop = e => { e.preventDefault(); e.stopPropagation(); $("rqDrop").classList.remove("over"); if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); };
   $("rqGo").onclick = () => send(null);
 }
+/* the list is only for finding the invoices and making the zip: closed when done or not needed */
+async function reqClose() {
+  const r = IV.req; if (!r) return;
+  const ids = r.found.map(f => f.doc.id);
+  if (ids.length && !await confirmBox(t("req_close_q").replace("{n}", ids.length), t("req_close"))) return;
+  try { if (ids.length) await api("/api/invoices/picked", {remove: ids}); await api("/api/invoices/request", {forget: r.token}); } catch (e) {}
+  IV.req = null; IV.only = false; closeModal(); renderInvoices();
+}
 function reqResult(r) {
   const sk = r.skipped || {};
   modal(`<h2>${t("req_result")}</h2>
     <p>${t("req_summary").replace("{t}", r.total).replace("{f}", r.found.length).replace("{m}", r.missing.length)}</p>
+    ${reqColsHTML(r)}
     ${sk.sent || sk.done ? `<p class="muted small">${[sk.sent ? t("req_sk_sent").replace("{n}", sk.sent) : "", sk.done ? t("req_sk_done").replace("{n}", sk.done) : ""].filter(Boolean).join(" ")}</p>` : ""}
     ${r.found.length ? `<h3>${t("req_found")}</h3><table class="list"><tbody>${r.found.map(f => `<tr><td class="small">${esc(reqLine(f.item))}</td>
-      <td class="small">&rarr; <b>${esc(f.doc.party_name || "")}</b> ${esc(f.doc.number || "")} ${esc(fmtD(f.doc.doc_date || ""))}${f.item.sure ? "" : ` <span class="status bad">${t("req_check_me")}</span>`}</td></tr>`).join("")}</tbody></table>` : ""}
+      <td class="small">&rarr; <b>${esc(f.doc.party_name || "")}</b> ${esc(f.doc.number || "")} ${esc(fmtD(f.doc.doc_date || ""))}${f.doc.atcud && f.item.atcud ? ` <span class="muted">ATCUD ✓</span>` : ""}${f.item.sure ? "" : ` <span class="status bad">${t("req_check_me")}</span>`}</td></tr>`).join("")}</tbody></table>` : ""}
     ${r.missing.length ? `<h3>${t("req_missing")}</h3><table class="list"><tbody>${r.missing.map(m => `<tr><td class="small">${esc(reqLine(m.item))}</td></tr>`).join("")}</tbody></table>` : ""}
     <p class="muted small">${t("req_after")}</p>
     <div class="actions">${r.found.length ? `<button class="btn" onclick="closeModal(); ivZip()">${t("req_zip")}</button>` : ""}
       ${r.missing.length ? `<button class="btn ghost" id="rqCopy">${t("req_copy")}</button>` : ""}
-      <button class="btn ghost" onclick="closeModal(); IV.only = true; renderInvoices()">${t("inv_show_picked")}</button></div>`, "wide");
+      <button class="btn ghost" onclick="closeModal(); IV.only = true; renderInvoices()">${t("inv_show_picked")}</button>
+      <span style="flex:1"></span><button class="btn link" style="color:var(--red)" onclick="reqClose()">${t("req_close")}</button></div>`, "wide");
+  if ($("rqRe")) $("rqRe").onclick = async () => {
+    const cols = {}; document.querySelectorAll(".rqCol").forEach(sel => cols[sel.dataset.k] = +sel.value);
+    try { await api("/api/invoices/picked", {remove: r.found.map(f => f.doc.id)}); const x = await api("/api/invoices/request", {token: r.token, cols}); IV.req = x; reqResult(x); renderInvoices(); }
+    catch (e) { $("rqReErr").textContent = t(e.message); }
+  };
   if ($("rqCopy")) $("rqCopy").onclick = () => { navigator.clipboard.writeText(r.missing.map(m => reqLine(m.item)).join("\n")).then(() => toast(t("copied"))).catch(() => {}); };
+}
+/* which column of the list was read as what: shown so a wrong guess is seen at once, and can be changed */
+function reqColsHTML(r) {
+  if (!r.width || r.width < 2) return "";
+  const K = [["date", t("col_date")], ["nif", "NIF"], ["number", t("inv_number")], ["atcud", "ATCUD"], ["name", t("inv_party")], ["amount", t("inv_total")]];
+  const L_ = i => { let s = "", n = i + 1; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const head = i => L_(i) + (r.header[i] && r.header[i] !== L_(i) ? ": " + r.header[i] : (r.sample[0] && r.sample[0][i] ? ": " + r.sample[0][i] : ""));
+  return `<details class="rqcols" ${(r.colmap || {}).number == null && (r.colmap || {}).atcud == null ? "open" : ""}><summary>${t("req_cols")}: ${K.filter(([k]) => (r.colmap || {})[k] != null).map(([k, l]) => `<b>${esc(l)}</b> ${L_(r.colmap[k])}`).join(", ") || "-"}</summary>
+    <p class="muted small">${t("req_cols_help")}</p>
+    <div class="grid3">${K.map(([k, l]) => `<div><label>${esc(l)}</label><select class="rqCol" data-k="${k}"><option value="-1">${t("req_col_none")}</option>
+      ${Array.from({length: r.width}, (_, i) => `<option value="${i}" ${(r.colmap || {})[k] === i ? "selected" : ""}>${esc(head(i).slice(0, 40))}</option>`).join("")}</select></div>`).join("")}</div>
+    <div class="actions"><button class="btn ghost small" id="rqRe">${t("req_reread")}</button><span class="status bad" id="rqReErr"></span></div></details>`;
 }
 function invEdit(id) {
   const d = (window._ivList || []).find(x => x.id === id); if (!d) return;
@@ -4640,7 +4871,7 @@ function invEdit(id) {
     <label class="check" style="margin-top:8px"><input type="checkbox" id="ie_pd" ${+d.paid ? "checked" : ""}> ${t("paid")}</label>
     <p class="muted small">${t("inv_edit_help")}</p>
     <div class="actions"><button class="btn" id="ie_ok">${t("save")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button>
-      <button class="btn ghost" id="ie_view">${t("inv_view_file")}</button><span style="flex:1"></span>
+      <button class="btn ghost" id="ie_view">${t("inv_view_file")}</button><button class="btn ghost" onclick="api('/api/open', {doc: ${id}, reveal: true}).catch(fail)">${t("show_in_folder")}</button><span style="flex:1"></span>
       <button class="btn link" id="ie_rm" style="color:var(--red)">${t("remove")}</button><span class="status bad" id="ie_err"></span></div>`);
   $("ie_view").onclick = () => { closeModal(); previewDoc(id, window._ivShown && window._ivShown.find(x => x.id === id) ? window._ivShown : [d]); };
   $("ie_rm").onclick = async () => {

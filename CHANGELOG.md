@@ -4,6 +4,26 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.5.5
+Main: Accountant's list reads the ATCUD and invoice number, Entrada keeps what you type, full screen, archive folder button
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Accountant's list: the ATCUD is read and matched (it is unique, so it finds the exact invoice even with the same supplier, date and amount)
+- Accountant's list: number and ATCUD in one column ("Nº Fatura / ATCUD", like the e-Fatura export) are split; "504499777 - NAME" is split into NIF and name; a "Tipo" or "Tipo de documento" column is no longer taken for the number
+- Accountant's list: the result shows which column was read as what (date, NIF, number, ATCUD, name, amount) and you can change it and read again
+- Accountant's list: while a list is open, a bar in Faturas shows it with "Ver resultado" and "Fechar lista". Closing it unticks the invoices it ticked
+- Faturas: opens on all years (it opened on the current month, so older and imported invoices looked missing). A line at the top says what the tab is for. When a filter shows nothing, it says how many invoices are elsewhere
+- Entrada: what you type or choose is saved to disk as you go and comes back after switching documents, tabs or closing the program. A red pencil marks previews with saved work, and the form shows "Guardado" with the time
+- Entrada: full screen with the same form (double click a preview, or the Ecrã inteiro button). Arrows go to the previous or next document; Esc or "Voltar à lista" goes back
+- Entrada: drag a box with the mouse over the previews to select several (Ctrl or Shift adds to the selection). Ctrl+A selects all
+- Entrada: new layout: the list of documents on the left (it scrolls on its own), the big preview in the middle, the form on the right. "Ver miniaturas em baixo" switches back to the small previews at the bottom, and the choice is remembered
+- Entrada: a tick box on every document (list and small previews) to work on several at once, and "Selecionar tudo"
+- Fixed: one click on a document right after typing in a field did nothing (only a double click worked). One click opens it again and what was typed is kept
+- Fixed: with many documents, the small previews made the whole window scroll sideways. Only the row of previews scrolls now
+- Entrada: the same supplier several times shows as a group at the top ("Oficina Ribeiro 3 · 3 prontas"). Click a group to select all of it and edit it together
+- Entrada: "Arquivar todas as prontas (N)" files in one go every document that has everything filled in; the rest stays
+- Entrada: after you type a supplier or NIF, the program looks for it in the text of the other documents (also scans with nothing filled in) and offers "Dar este fornecedor aos N", "Só selecionar para ver" or "Não são deste"
+- Arquivo: "Abrir pasta do arquivo" on the right of the Arquivo bar opens the archive folder. The invoice edit window has "Mostrar na pasta"
+
 ## V1.5.4
 Main: Supplier autofill fixed in Entrada, Faturas tab reworked
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

@@ -189,6 +189,61 @@ def removed_dir(s=None):
     return os.path.join(library(s), "_Removed")
 
 
+# ---- Entrada drafts: what was typed for a file not filed yet, kept on disk so it survives switching documents, tabs
+# or closing the program. Tied to the file's name and modification time: a file replaced or changed starts clean.
+_draft_lock = threading.Lock()
+
+
+def drafts_path(s=None):
+    return os.path.join(library(s), "_archive", "inbox_drafts.json")
+
+
+def drafts_load(s=None):
+    try:
+        with open(drafts_path(s), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _drafts_save(d, s=None):
+    p = drafts_path(s)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(d, fh, ensure_ascii=False)
+    os.replace(tmp, p)
+
+
+def draft_set(name, modified, fields):
+    """Saves (or with no fields, forgets) what was typed for one Entrada file. Returns the time it was saved."""
+    name = os.path.basename(str(name or ""))
+    if not name:
+        raise ValueError("err_value")
+    with _draft_lock:
+        d = drafts_load()
+        if fields:
+            at = datetime.now().strftime("%Y-%m-%d %H:%M")
+            d[name] = {"modified": int(modified or 0), "f": fields, "at": at}
+        else:
+            d.pop(name, None)
+            at = ""
+        _drafts_save(d)
+    return at
+
+
+def drafts_prune(live_names):
+    """Drafts of files no longer in Entrada (filed, discarded, moved) are dropped."""
+    with _draft_lock:
+        d = drafts_load()
+        gone = [k for k in d if k not in live_names]
+        if gone:
+            for k in gone:
+                d.pop(k, None)
+            _drafts_save(d)
+
+
 def export_dir(s=None):
     s = s or get_settings()
     if s["export_dir"]:
@@ -5566,6 +5621,7 @@ def brand_xlsx(wb, s=None):
 # rows already sent or marked done are left out.
 REQ = {}
 _REQ_HDR = (
+    ("atcud", ("atcud", "codigo unico", "cod unico", "codigo atcud", "unique code")),
     ("nif", ("nif", "nipc", "contribuinte", "n contribuinte", "vat", "tax id", "tax number", "num contrib")),
     ("date", ("data", "date", "emissao", "dt")),
     ("amount", ("valor", "total", "montante", "amount", "importancia", "debito", "credito", "liquido", "a pagar")),
@@ -5573,6 +5629,32 @@ _REQ_HDR = (
     ("name", ("fornecedor", "entidade", "nome", "supplier", "cliente", "descricao", "designacao", "terceiro", "empresa", "vendor", "name", "emitente")),
 )
 STATUS_WORDS = ("estado", "status")
+# columns that look like a number or a name by their words but are not: the kind of document, the sector, the tax base
+REQ_SKIP = ("tipo", "type", "situacao", "setor", "sector", "base", "comunicacao", "iva", "vat amount", "serie", "series")
+REQ_KEYS = ("date", "nif", "number", "atcud", "name", "amount")
+# ATCUD: the series' validation code (8 or more letters and digits) a hyphen and the invoice's sequence number
+_ATCUD = re.compile(r"\b([A-Z0-9]{8,})-(\d+)\b")
+
+
+def _split_atcud(t, any_code=False):
+    """'FT 2026A1/1234 / JFB7X2KD-1234' gives ('FT 2026A1/1234', 'JFB7X2KD-1234'). A cell with only one of them gives
+    that one. The code needs a letter, unless the cell is from the ATCUD column (any_code)."""
+    t = (t or "").strip()
+    for m in _ATCUD.finditer(t.upper()):
+        if any_code or re.search(r"[A-Z]", m.group(1)):
+            rest = (t[:m.start()] + " " + t[m.end():]).strip(" /|;,-–")
+            return re.sub(r"\s+", " ", rest).strip(), m.group(0)
+    return t, ""
+
+
+def _req_name_nif(name, nif):
+    """e-Fatura writes the supplier as '504499777 - GALP ENERGIA SA' in one cell: the NIF and the name are split."""
+    m = re.match(r"^\s*(?:PT)?\s*(\d{9})\s*[-–:|]\s*(.+)$", name or "") or re.match(r"^(.+?)\s*[-–(|]\s*(?:PT)?\s*(\d{9})\)?\s*$", name or "")
+    if not m:
+        return name, nif
+    a, b = m.group(1), m.group(2)
+    num, nm = (a, b) if a.isdigit() else (b, a)
+    return nm.strip(), nif or num
 SENT_WORDS = ("enviada", "enviado", "sent")
 GREEN, RED = "C6EFCE", "FFC7CE"
 
@@ -5671,6 +5753,8 @@ def _req_kind_of(v):
         return "date"
     if re.fullmatch(r"(PT)?\d{9}", t.replace(" ", "")):
         return "nif"
+    if re.fullmatch(r"[A-Z0-9]{8,}-\d+", t.upper()) and re.search(r"[A-Za-z]", t):
+        return "atcud"
     if isinstance(v, (int, float)) or re.fullmatch(r"-?[\d.\s]*\d[,.]\d{2}\s*€?|€?\s*-?[\d.\s]*\d[,.]\d{2}", t):
         return "amount"
     if re.search(r"\d", t) and (re.search(r"[/\-]", t) or re.search(r"[A-Za-z]", t)) and len(t) <= 40:
@@ -5696,7 +5780,7 @@ def _req_date(v):
     return ""
 
 
-def read_request_list(name="", data=b"", text=""):
+def read_request_list(name="", data=b"", text="", cols=None):
     """Reads the accountant's list in any layout: finds the header row by its words (data, fornecedor, NIF, número,
     valor and their English names) or, without one, guesses each column from its values."""
     if not data and text and not re.search(r"[\t;|]", text[:3000]):
@@ -5722,6 +5806,13 @@ def read_request_list(name="", data=b"", text=""):
             if any(w in t for w in STATUS_WORDS):
                 cmap.setdefault("status", ci)
                 continue
+            if "atcud" in t and ("fatura" in t or "factura" in t or "numero" in t or "n doc" in t):
+                cmap.setdefault("number", ci)                  # one column with both: split cell by cell
+                cmap.setdefault("atcud", ci)
+                n += 2
+                continue
+            if any(t == w or t.startswith(w + " ") for w in REQ_SKIP):
+                continue
             for key, words in _REQ_HDR:
                 if key in cmap:
                     continue
@@ -5734,6 +5825,14 @@ def read_request_list(name="", data=b"", text=""):
     if best_n < 2:
         best_h, best_map = None, {}
     body = rows_[best_h + 1:] if best_h is not None else rows_
+    fixed = set()
+    if cols:                                   # the user said which column is what: that wins, "-1" means none
+        for k, v in cols.items():
+            if k in REQ_KEYS:
+                fixed.add(k)
+                best_map.pop(k, None)
+                if v not in (None, "", -1, "-1") and 0 <= int(v) < width:
+                    best_map[k] = int(v)
     # columns the header did not name: guessed from their values
     for ci in range(width):
         if ci in best_map.values():
@@ -5745,7 +5844,7 @@ def read_request_list(name="", data=b"", text=""):
                 kinds[k] = kinds.get(k, 0) + 1
         if kinds:
             k = max(kinds, key=kinds.get)
-            if k not in best_map and kinds[k] >= max(1, len(body[:40]) // 3):
+            if k not in best_map and k not in fixed and kinds[k] >= max(1, len(body[:40]) // 3):
                 best_map[k] = ci
     items = []
     for r, vals, fill in body:
@@ -5753,12 +5852,17 @@ def read_request_list(name="", data=b"", text=""):
         it = {"row": r, "date": _req_date(g("date")), "nif": re.sub(r"\D", "", _req_cell_text(g("nif")))[-9:],
               "number": _req_cell_text(g("number")), "name": _req_cell_text(g("name")),
               "amount": _amt(_req_cell_text(g("amount"))) if not isinstance(g("amount"), (int, float)) else abs(float(g("amount"))),
-              "status": plain(_req_cell_text(g("status"))), "fill": fill, "cells": [_req_cell_text(x) for x in vals]}
+              "status": plain(_req_cell_text(g("status"))), "fill": fill, "cells": [_req_cell_text(x) for x in vals], "atcud": ""}
+        num, a1 = _split_atcud(it["number"])
+        rest, a2 = _split_atcud(_req_cell_text(g("atcud")), True) if best_map.get("atcud") != best_map.get("number") else ("", "")
+        it["number"], it["atcud"] = (num if "number" in best_map else "") or ("" if a1 or a2 else rest), a1 or a2
+        it["name"], it["nif"] = _req_name_nif(it["name"], it["nif"])
+        it["nif"] = re.sub(r"\D", "", it["nif"])[-9:]
         if it["amount"] is not None:
             it["amount"] = abs(it["amount"])
-        if not (it["number"] or it["nif"] or it["name"] or it["amount"]):
+        if not (it["number"] or it["atcud"] or it["nif"] or it["name"] or it["amount"]):
             continue
-        if "total" in plain(it["name"]) and not (it["number"] or it["nif"]):
+        if "total" in plain(it["name"]) and not (it["number"] or it["nif"] or it["atcud"]):
             continue
         items.append(it)
     if not items:
@@ -5772,7 +5876,9 @@ def _req_free_line(ln):
     t = ln.strip()
     if not t:
         return None
-    it = {"row": None, "date": "", "nif": "", "number": "", "name": "", "amount": None, "status": "", "fill": "", "_line": t}
+    it = {"row": None, "date": "", "nif": "", "number": "", "name": "", "amount": None, "status": "", "fill": "", "_line": t, "atcud": ""}
+    t, it["atcud"] = _split_atcud(t)
+    t = re.sub(r"(?i)\batcud\b:?", " ", t)
     m = re.search(r"\b(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}-\d{2}-\d{2})\b", t)
     if m:
         it["date"] = _req_date(m.group(1))
@@ -5790,7 +5896,7 @@ def _req_free_line(ln):
         it["amount"] = _amt(ms[-1])
         t = t.replace(ms[-1], " ")
     it["name"] = re.sub(r"\s{2,}", " ", re.sub(r"[€;:,|\-]+", " ", t)).strip()
-    if not (it["number"] or it["nif"] or it["name"] or it["amount"]):
+    if not (it["number"] or it["nif"] or it["name"] or it["amount"] or it["atcud"]):
         return None
     return it
 
@@ -5811,6 +5917,16 @@ def _fill_state(rgb):
 
 def _req_score(it, d):
     sc = 0
+    la, da = _compact(it.get("atcud")), _compact(d.get("atcud"))
+    if la and da:
+        if la == da:
+            sc += 8                                    # the ATCUD is unique: this is the invoice
+        else:
+            sc -= 6
+    elif la and not it["number"] and d.get("number"):
+        seq = re.sub(r"\D", "", (it.get("atcud") or "").rsplit("-", 1)[-1])
+        if seq and re.sub(r"\D", "", str(d["number"])).endswith(seq):
+            sc += 3                                    # the ATCUD ends with the invoice's sequence number
     cn, cd = _compact(it["number"]), _compact(d.get("number"))
     if cn and cd and (cn == cd or (len(cn) >= 4 and (cd.endswith(cn) or cn.endswith(cd)))):
         sc += 5
@@ -5838,10 +5954,10 @@ def _req_score(it, d):
     return sc
 
 
-def check_request(name="", data=b"", text=""):
+def check_request(name="", data=b"", text="", cols=None):
     """Reads the list and looks for every invoice in it. Found ones are ticked in Faturas."""
     import secrets
-    parsed = read_request_list(name, data, text)
+    parsed = read_request_list(name, data, text, cols)
     docs = list_invoices()
     found, missing, skipped = [], [], {"sent": 0, "done": 0}
     for i, it in enumerate(parsed["items"]):
@@ -5863,7 +5979,7 @@ def check_request(name="", data=b"", text=""):
                 tie = True
         if best is not None and bs >= 5:
             it["state"], it["doc_id"], it["sure"] = "found", best["id"], not tie and bs >= 6
-            found.append({"item": _req_pub(it), "doc": {k: best.get(k) for k in ("id", "doc_date", "party_name", "party_tax", "number", "amount", "ref")}})
+            found.append({"item": _req_pub(it), "doc": {k: best.get(k) for k in ("id", "doc_date", "party_name", "party_tax", "number", "atcud", "amount", "ref")}})
         else:
             it["state"] = "missing"
             missing.append({"item": _req_pub(it)})
@@ -5872,12 +5988,23 @@ def check_request(name="", data=b"", text=""):
     REQ[tok] = dict(parsed, name=name or "Lista.xlsx", data=data, text=text)
     if found:
         picked_set(add=[f["doc"]["id"] for f in found])
-    return {"token": tok, "sheet": parsed["sheet"], "total": len(parsed["items"]), "found": found, "missing": missing, "skipped": skipped,
-            "columns": sorted(parsed["columns"])}
+    return {"token": tok, "name": name or "", "sheet": parsed["sheet"], "total": len(parsed["items"]), "found": found, "missing": missing, "skipped": skipped,
+            "columns": sorted(k for k in parsed["columns"] if k in REQ_KEYS), "colmap": {k: v for k, v in parsed["columns"].items() if k in REQ_KEYS},
+            "header": parsed["header"] or [f"{_col_letter(i)}" for i in range(parsed["width"])], "width": parsed["width"],
+            "sample": [it["cells"] for it in parsed["items"][:3]]}
+
+
+def _col_letter(i):
+    s = ""
+    i += 1
+    while i:
+        i, r = divmod(i - 1, 26)
+        s = chr(65 + r) + s
+    return s
 
 
 def _req_pub(it):
-    return {k: it.get(k) for k in ("i", "row", "date", "nif", "number", "name", "amount", "sure")}
+    return {k: it.get(k) for k in ("i", "row", "date", "nif", "number", "atcud", "name", "amount", "sure")}
 
 
 def request_reply(tok, sent_ids, names):
