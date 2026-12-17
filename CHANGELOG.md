@@ -4,6 +4,20 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.5.8
+Main: payment and transfer receipts without a process, Atualizar button, one document of a group opened on its own
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- New type in Entrada: "Comprovativo de pagamento ou transferência". No process needed. Pagámos or Recebemos; paid to or received from a person (from Pessoas), a supplier or a client, with suggestions as you type; date, amount, transfer reference and note
+- A receipt can say which invoice it pays ("Paga a fatura"): that invoice is marked Pago and linked to it. The unpaid invoice of the same supplier with the same amount is chosen for you
+- The program recognises transfer receipts by their words (comprovativo de transferência, transferência SEPA, IBAN do beneficiário...)
+- Receipts are filed with the invoices (accountant's folder and the person's or supplier's folder) but never added to the totals, since the invoice already counts. In Faturas they are marked "Comprovativo" with the invoice they pay, there is a "Comprovativos" filter, and a paid invoice has "ver comprovativo"
+- A person's page shows the receipts in their name or NIF, even with no process
+- Atualizar on the right of the Arquivo bar (or F5): reads the Entrada folder again (files that failed to read too), reloads the lists and draws the tab again
+- Several documents: double click a row of the table to open that document alone with its whole form; arrows go through the group and "Voltar ao grupo" goes back with everything kept
+- Fixed: a NIF read on an expense, income or receipt now fills the saved name of that supplier, client or person
+- Fixed: changing the amount did not update the Arquivar button until something else was changed
+- Fixed: filing a process or rental document could leave the original in Entrada when Windows held it open (now deleted once free, as with invoices)
+
 ## V1.5.7
 Main: filed documents no longer come back to Entrada, free categories, batch editing with the same fields as one document, sharp zoom up to 800%
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

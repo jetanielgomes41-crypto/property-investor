@@ -464,6 +464,8 @@ def db(s=None):
     if "sent_ia" not in dcols:                        # V3.2: a commission invoice copied to Invoice Archive; the batch of a photo or video
         con.execute("ALTER TABLE documents ADD COLUMN sent_ia TEXT DEFAULT ''")
         con.execute("ALTER TABLE documents ADD COLUMN media_id INTEGER")
+    if "pays_id" not in dcols:                        # Property Investor V1.5.8: the invoice a payment receipt pays
+        con.execute("ALTER TABLE documents ADD COLUMN pays_id INTEGER")
     if con.execute("PRAGMA user_version").fetchone()[0] < 2:      # V2.1.1: the "close and archive" task ticks itself
         for t in rows(con.execute("SELECT id, stage, title FROM tasks WHERE doc_type IS NULL OR doc_type=''")):
             k = task_doc(t["stage"], t["title"])
@@ -1096,7 +1098,9 @@ def invoice_property(f):
     return pid
 
 
-INVOICE_PROP_TYPES = ("despesa", "fatura_comissao")    # V4: chosen in To identify, they are filed as invoices
+INVOICE_PROP_TYPES = ("despesa", "fatura_comissao", "comprovativo")    # chosen in Entrada, filed in the accountant's tree
+# A payment or transfer receipt is kept as family "payment": filed with the invoices (accountant's tree, the person's or
+# supplier's folder) but never counted in the totals, since the invoice it pays is already counted.
 
 
 def as_invoice(f):
@@ -1106,6 +1110,11 @@ def as_invoice(f):
     g["family"] = "invoice"
     g["kind"] = "income" if f.get("doc_type") == "fatura_comissao" else "expense"
     g["doc_type"] = f.get("inv_doc_type") or "invoice"
+    if f.get("doc_type") == "comprovativo":
+        g["family"] = "payment"
+        g["kind"] = "income" if f.get("pay_dir") == "in" else "expense"
+        g["doc_type"] = "bank_transfer"
+        g["category"] = ""
     if not g.get("company_id"):
         con = db()
         try:
@@ -1191,8 +1200,13 @@ def file_document(src_path, f, force=False):
                  party, str(f.get("total", "")), str(f.get("currency", "")).upper(),
                  str(f.get("vat", "")).replace(",", "."), str(f.get("category", "")).strip(), 1 if f.get("paid") else 0,
                  str(f.get("note", "")).strip(), rel, digest, os.path.basename(src_path), f.get("source", "manual"),
-                 f.get("atcud", ""), now(), now(), rel2, doc_type_of(f.get("doc_type")), "invoice", pid))
+                 f.get("atcud", ""), now(), now(), rel2, doc_type_of(f.get("doc_type")), "payment" if f.get("family") == "payment" else "invoice", pid))
             doc_id = cur.lastrowid
+            pays = _int(f.get("pays_id"))
+            if f.get("family") == "payment" and pays:      # the invoice it pays is marked paid, and both are linked
+                con.execute("UPDATE documents SET pays_id=? WHERE id=?", (pays, doc_id))
+                con.execute("UPDATE documents SET paid=1, updated_at=? WHERE id=? AND family='invoice'", (now(), pays))
+                log(con, pays, "paid_by", {"proof": doc_id})
             if rid:                                        # the management fee invoice of a rental
                 con.execute("UPDATE documents SET rental_id=? WHERE id=?", (rid, doc_id))
             log(con, doc_id, "filed", {"file": rel, "file2": rel2, "sha256": digest, "from": os.path.basename(src_path), "forced_duplicate": bool(dups)})
@@ -1459,8 +1473,12 @@ def list_documents(company_id=None, year="", month="", kind="", q="", removed=Fa
         sql += " AND d.family='property' AND d.doc_type=?"
         args.append(kind)
     if person_id:
-        sql += " AND d.property_id IN (SELECT property_id FROM process_people WHERE person_id=?)"
-        args.append(int(person_id))
+        # the person's processes, and documents in the person's name or NIF (a transfer made to them, for example)
+        sql += (" AND (d.property_id IN (SELECT property_id FROM process_people WHERE person_id=?)"
+                " OR (d.family IN ('invoice','payment') AND EXISTS (SELECT 1 FROM people pe WHERE pe.id=? AND ("
+                "(COALESCE(pe.tax,'')<>'' AND REPLACE(COALESCE(d.party_tax,''),' ','') LIKE '%' || REPLACE(pe.tax,' ','')) "
+                "OR LOWER(TRIM(d.party_name))=LOWER(TRIM(pe.name))))))")
+        args += [int(person_id), int(person_id)]
     if date_from:
         sql += " AND d.doc_date>=?"
         args.append(date_from)
@@ -1553,7 +1571,7 @@ PROP_TYPES = [
     ("impic", "fecho", 0, ""), ("imt_anulacao", "fecho", 0, ""),
     ("contrato_arrendamento", "exploracao", 0, ""), ("caucao", "exploracao", 0, ""), ("registo_al", "exploracao", 0, ""),
     ("imi", "", 0, ""), ("videos", "", 0, "videos"),
-    ("fatura_comissao", "", 0, ""), ("despesa", "", 0, "expenses"),
+    ("fatura_comissao", "", 0, ""), ("despesa", "", 0, "expenses"), ("comprovativo", "", 0, ""),
     ("prop_other", "", 0, ""),
 ]
 PROP_TYPE_KEYS = [t[0] for t in PROP_TYPES]
@@ -1622,7 +1640,7 @@ PROP_TYPE_NAMES = {
            "impic": "Comprovativo da comunicação ao IMPIC", "imt_anulacao": "Pedido de anulação do IMT",
            "contrato_arrendamento": "Contrato de arrendamento", "caucao": "Caução e rendas", "registo_al": "Registo de alojamento local",
            "imi": "IMI e impostos", "videos": "Vídeos", "fatura_comissao": "Fatura ou recibo emitido (receita)", "despesa": "Despesa (fatura ou recibo)",
-           "prop_other": "Outro documento"},
+           "prop_other": "Outro documento", "comprovativo": "Comprovativo de pagamento ou transferência"},
     "en": {"caderneta": "Property tax record (caderneta)", "certidao_permanente": "Land registry certificate", "avaliacao": "Valuation",
            "estudo": "Feasibility study", "proposta_compra": "Purchase offer", "plantas": "Floor plans",
            "id_owner": "Seller identification", "kyc_seller": "Seller due diligence form (AML)", "contrato_mediacao": "Contract with the mediator",
@@ -1641,7 +1659,7 @@ PROP_TYPE_NAMES = {
            "impic": "IMPIC report receipt", "imt_anulacao": "IMT refund request",
            "contrato_arrendamento": "Lease contract", "caucao": "Deposit and rents", "registo_al": "Local lodging registration",
            "imi": "Property tax (IMI)", "videos": "Videos", "fatura_comissao": "Invoice or receipt issued (income)", "despesa": "Expense (invoice or receipt)",
-           "prop_other": "Other document"},
+           "prop_other": "Other document", "comprovativo": "Payment or transfer receipt"},
 }
 STAGE_NAMES = {
     "pt": {"analise": "Análise e proposta", "aquisicao": "Aquisição", "licenciamento": "Projeto e licenciamento", "obra": "Obra",
@@ -2580,10 +2598,8 @@ def file_property_doc(src_path, f, force=False):
             con.close()
             if tmp_pdf and os.path.exists(tmp_pdf):
                 os.remove(tmp_pdf)
-        try:
-            os.remove(src_path)
-        except OSError:
-            pass
+        if not remove_retry(src_path):               # held open by Windows: hidden from Entrada, deleted once free
+            pending_delete_add(src_path)
         if exp_id and s.get("ia_auto"):
             try:
                 send_to_ia([exp_id])
@@ -3871,7 +3887,7 @@ def list_invoices(date_from="", date_to="", kind="", pid=None, q="", company_id=
     con = db(s)
     try:
         sql = ("SELECT d.*, p.ref AS ref, p.address AS address FROM documents d LEFT JOIN properties p ON p.id=d.property_id "
-               "WHERE d.removed=0 AND d.family='invoice'")
+               "WHERE d.removed=0 AND d.family IN ('invoice','payment')")
         args = []
         if company_id:
             sql += " AND d.company_id=?"
@@ -3892,9 +3908,16 @@ def list_invoices(date_from="", date_to="", kind="", pid=None, q="", company_id=
             args.append(int(pid))
         sql += " ORDER BY d.doc_date DESC, d.id DESC"
         out = rows(con.execute(sql, args))
+        proofs = {}
+        for r in con.execute("SELECT id, pays_id FROM documents WHERE removed=0 AND family='payment' AND pays_id>0"):
+            proofs.setdefault(r[1], r[0])
+        nums = {r[0]: r[1] for r in con.execute("SELECT id, number FROM documents WHERE id IN (SELECT pays_id FROM documents WHERE family='payment' AND pays_id>0)")}
     finally:
         con.close()
     for d in out:
+        d["is_payment"] = d.get("family") == "payment"
+        d["proof_id"] = proofs.get(d["id"])
+        d["pays_number"] = nums.get(d.get("pays_id")) if d["is_payment"] else None
         d["amount"] = signed_total(d)
         v = _num(d.get("vat"))
         d["vat_amount"] = -abs(v) if v is not None and d["amount"] is not None and d["amount"] < 0 else v
@@ -4996,10 +5019,8 @@ def file_rental_doc(src_path, f, force=False):
             con.close()
             if tmp_pdf and os.path.exists(tmp_pdf):
                 os.remove(tmp_pdf)
-        try:
-            os.remove(src_path)
-        except OSError:
-            pass
+        if not remove_retry(src_path):               # held open by Windows: hidden from Entrada, deleted once free
+            pending_delete_add(src_path)
         return {"id": doc_id, "rel_path": rel, "rental_id": rid}
 
 
@@ -6060,7 +6081,7 @@ def check_request(name="", data=b"", text="", cols=None, sheets=None):
     """Reads the list and looks for every invoice in it. Found ones are ticked in Faturas."""
     import secrets
     parsed = read_request_list(name, data, text, cols, sheets)
-    docs = list_invoices()
+    docs = [d for d in list_invoices() if not d.get("is_payment")]   # the accountant asks for invoices: a receipt is not one
     found, missing, skipped = [], [], {"sent": 0, "done": 0}
     for i, it in enumerate(parsed["items"]):
         it["i"] = i

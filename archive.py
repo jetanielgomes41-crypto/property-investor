@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.5.7"
+APP_VERSION = "1.5.8"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -182,12 +182,13 @@ def state():
         years = core.years_available(con)
         counts = {r[0]: r[1] for r in con.execute("SELECT company_id, COUNT(*) FROM documents WHERE removed=0 GROUP BY company_id")}
         parties, cats = core.known_parties(con), core.known_categories(con)
+        people_brief = [{"name": r[0], "tax": r[1] or ""} for r in con.execute("SELECT name, tax FROM people WHERE COALESCE(name,'')<>'' ORDER BY name")]
     finally:
         con.close()
     for c in comps:
         c["count"] = counts.get(c["id"], 0)
     return dict(base, library_error="", companies=comps, years=years, backup_age=core.backup_age_days(s), parties=parties,
-                categories=cats, doc_types=core.DOC_TYPES, **property_state(s))
+                people_brief=people_brief, categories=cats, doc_types=core.DOC_TYPES, **property_state(s))
 
 
 renewal_checked = [""]
@@ -851,6 +852,10 @@ def inbox_draft_api():
 @app.route("/api/inbox")
 def inbox_api():
     force = request.args.get("force") == "1"
+    if request.args.get("retry") == "1":           # Refresh: files whose reading failed are read again
+        for k, v in list(read_cache.items()):
+            if not v or v.get("error") or (not v.get("has_text") and not v.get("qr")):
+                read_cache.pop(k, None)
     s0 = core.get_settings()
     if library_problem_cached():
         return jsonify(files=[], inbox=core.inbox_dir(s0), error="err_library")

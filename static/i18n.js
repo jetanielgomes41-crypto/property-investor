@@ -2005,3 +2005,22 @@ Object.assign(T.pt, {cat_type_ph: "Escreva ou escolha", q_many_help2: "O que esc
 Object.assign(T.en, {cat_type_ph: "Type or choose", q_many_help2: "What you type here goes to all the selected ones. An empty field changes nothing."});
 Object.assign(T.pt, {q_batch_help2: "Aqui as datas de cada um. À direita o que é comum a todos (processo, tipo, entregue por)."});
 Object.assign(T.en, {q_batch_help2: "Here each one's dates. On the right what they all share (process, type, delivered by)."});
+/* V1.5.8: payment receipts, refresh */
+Object.assign(T.pt, {pay_out: "Pagámos", pay_in: "Recebemos", pay_to: "Pago a (pessoa, fornecedor ou cliente)", pay_from: "Recebido de (pessoa, fornecedor ou cliente)",
+  pay_amount: "Valor", pay_ref: "Referência da transferência (opcional)", pay_invoice: "Paga a fatura (opcional)", pay_invoice_none: "Nenhuma (só o comprovativo)",
+  pay_help: "Não precisa de processo. Escolha a fatura que este pagamento paga e ela fica marcada como paga. O valor não entra nos totais, porque a fatura já conta.",
+  pay_auto: "Escolhida a fatura por pagar com o mesmo valor. Pode mudar.", pay_proofs: "Comprovativos", pay_tag: "Comprovativo", pay_see_proof: "ver comprovativo",
+  refresh_btn: "Atualizar", refreshed: "Atualizado: a Entrada foi lida outra vez."});
+Object.assign(T.en, {pay_out: "We paid", pay_in: "We received", pay_to: "Paid to (person, supplier or client)", pay_from: "Received from (person, supplier or client)",
+  pay_amount: "Amount", pay_ref: "Transfer reference (optional)", pay_invoice: "Pays the invoice (optional)", pay_invoice_none: "None (the receipt only)",
+  pay_help: "No process needed. Choose the invoice this payment pays and it is marked paid. The amount is not added to the totals, since the invoice already counts.",
+  pay_auto: "The unpaid invoice with the same amount was chosen. You can change it.", pay_proofs: "Receipts", pay_tag: "Receipt", pay_see_proof: "see receipt",
+  refresh_btn: "Refresh", refreshed: "Refreshed: Entrada was read again."});
+Object.assign(T.pt, {q_grp_pos: "{i} de {n} do grupo", q_grp_back: "Voltar ao grupo",
+  q_batch_help: "Aqui o que é de cada um (número, data, valor, pago). Duplo clique numa linha abre esse documento sozinho. À direita o que é comum a todos.",
+  q_batch_help2: "Aqui as datas de cada um. Duplo clique numa linha abre esse documento sozinho. À direita o que é comum a todos."});
+Object.assign(T.en, {q_grp_pos: "{i} of {n} in the group", q_grp_back: "Back to the group",
+  q_batch_help: "Here what belongs to each one (number, date, amount, paid). Double click a row to open that document alone. On the right what they all share.",
+  q_batch_help2: "Here each one's dates. Double click a row to open that document alone. On the right what they all share."});
+Object.assign(T.pt, {pay_to: "Pago a", pay_from: "Recebido de", pay_ref: "Referência", pay_who_ph: "Pessoa, fornecedor ou cliente"});
+Object.assign(T.en, {pay_to: "Paid to", pay_from: "Received from", pay_ref: "Reference", pay_who_ph: "Person, supplier or client"});

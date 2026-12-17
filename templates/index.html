@@ -346,6 +346,10 @@ body.qfocus .qmain.qlistmode{grid-template-columns:minmax(0,1fr) 460px}
 .qbt tr.ok td:first-child{box-shadow:inset 3px 0 0 #00B050}
 .qbimg{width:38px;height:50px;object-fit:cover;background:#fff;cursor:zoom-in;display:block}
 @media (max-width:1180px){.qbt input[type=text]{width:96px}}
+.qgback{display:flex;gap:6px;align-items:center;margin:6px 0 8px;padding:8px 10px}
+.qbt tbody tr{cursor:default}.qbt tbody tr:hover td{background:#141414}
+.tagpay{display:inline-block;font-size:10px;text-transform:uppercase;letter-spacing:.04em;border:1px solid var(--glacier);color:var(--glacier);border-radius:3px;padding:1px 4px}
+.subopen.busy{opacity:.5}
 .qgroups{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-2px 0 10px;flex:none}
 .qgchip{background:#111;border:1px solid #333;color:var(--white);border-radius:14px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:var(--body)}
 .qgchip:hover{border-color:var(--glacier)}.qgchip.on{border-color:var(--red);background:#1a0000}.qgchip .ok{color:#00B050}
@@ -565,6 +569,7 @@ table.bud td{padding-top:3px;padding-bottom:3px}
   <button data-s="contracts"><span data-t="contracts">Contracts</span></button>
   <button data-s="people"><span data-t="tab_people">People</span></button>
   <span style="flex:1"></span>
+  <button class="subopen" id="subRefresh" onclick="refreshNow()"><span data-t="refresh_btn">Refresh</span></button>
   <button class="subopen" onclick="openPlace('library')"><span data-t="arq_open">Open archive folder</span></button>
 </div>
 <main>
@@ -1216,7 +1221,7 @@ function fileDate(r) {
   const m = r.item && +r.item.modified, d = m ? new Date(m * 1000) : new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
-const INV_TYPES = ["despesa", "fatura_comissao"];
+const INV_TYPES = ["despesa", "fatura_comissao", "comprovativo"];   // no process needed; who issued it (or was paid) is
 function recheck(r) {
   if (r.item && r.item.reading) { r.need = ["reading"]; return; }
   const f = r.f, n = [];
@@ -1225,6 +1230,7 @@ function recheck(r) {
     if (!inv && !propById(f.property_id) && !f.rental_id) n.push("property");
     if (f.rental_id && f.doc_type === "despesa" && !num(f.total)) n.push("total");
     if (inv && !(f.party_short || "").trim()) n.push("party");
+    if (f.doc_type === "comprovativo" && !num(f.total)) n.push("total");
     if (!f.doc_type) n.push("doc_type");
     // No date read from the document: the file's own date is used, so it never holds the filing back.
     // That date is only a stand-in, so no valid-until date is worked out from it.
@@ -1279,7 +1285,22 @@ async function refreshInbox() {
   forceRead = true;
   try { await loadInbox(); } finally { forceRead = false; if (b) b.disabled = false; }
 }
-let forceRead = false;
+let forceRead = false, retryRead = false;
+document.addEventListener("keydown", e => { if (e.key === "F5" && !e.ctrlKey) { e.preventDefault(); refreshNow(); } });
+/* Atualizar (Arquivo bar): reads the Entrada folder again (failed readings too), reloads lists and suppliers, and
+   draws the open tab again */
+async function refreshNow() {
+  const b = $("subRefresh"); if (b) { b.disabled = true; b.classList.add("busy"); }
+  try {
+    await loadState();
+    retryRead = true;
+    // rows whose reading failed or found nothing are read again from scratch
+    Object.keys(rows).forEach(fn => { const r = rows[fn]; if (r && (r.status === "error" || (r.item && r.item.read && !r.item.read.has_text && !r.item.draft))) delete rows[fn]; });
+    await refreshInbox();
+    if (["queue", "archive", "invoices", "parties", "contracts", "people"].includes(curView)) show(curView);
+    toast(t("refreshed"));
+  } finally { retryRead = false; if (b) { b.disabled = false; b.classList.remove("busy"); } }
+}
 async function loadInbox() {
   if (inboxBusy) return;                       // never two requests at once
   inboxBusy = true;
@@ -1291,7 +1312,7 @@ async function loadInbox() {
 async function loadInboxNow() {
   if (S && S.library_error) { renderLibError(); return; }
   let j;
-  try { j = await api("/api/inbox" + (forceRead ? "?force=1" : "")); } catch (e) { return; }
+  try { j = await api("/api/inbox" + (forceRead ? "?force=1" + (retryRead ? "&retry=1" : "") : "")); } catch (e) { return; }
   if (j.error === "err_library") { await loadState(); renderLibError(); return; }
   inboxPending = j.pending || 0;
   if (editingInbox() && order.length) return;          // try again on the next round, not while someone types
@@ -1313,7 +1334,7 @@ async function loadInboxNow() {
       if (!it.reading && uploadRental[it.file]) {          // V4.1: added from a managed rental: its document, or its expense
         const rl = (S.rentals_brief || []).find(x => x.id === uploadRental[it.file]);
         Object.assign(f, {family: "property", rental_id: uploadRental[it.file], property_id: rl ? rl.property_id : null, property_how: "chosen"});
-        if (!uploadPreset[it.file] && INV_TYPES.includes(f.doc_type)) f.doc_type = "despesa";
+        if (!uploadPreset[it.file] && ["despesa", "fatura_comissao"].includes(f.doc_type)) f.doc_type = "despesa";
         if (uploadPreset[it.file]) { f.doc_type = uploadPreset[it.file]; f.sure = true; rows[it.file].preset = true; delete uploadPreset[it.file]; }
         delete uploadRental[it.file];
       }
@@ -1325,6 +1346,7 @@ async function loadInboxNow() {
       }
       if (!it.reading && f.family === "property") { const r = rows[it.file]; recheck(r); r.checked = !r.need.length && !r.status; }
       const rw = rows[it.file];
+      if (!it.reading && !(rw.f.party_short || "").trim() && rw.f.party_tax) { partyFromTax(rw.f); recheck(rw); }
       if (!it.reading && it.draft && Object.keys(it.draft).length) {      // what was typed before: back as it was left
         Object.assign(rw.f, it.draft); rw.draftAt = it.draft_at || ""; rw.autoTried = true;
         recheck(rw); rw.checked = !rw.need.length && !rw.status;
@@ -1445,6 +1467,7 @@ function setDocType(fn, k) {
   if (k && f.family !== "property") setFamily(f, "property");
   f.doc_type = k;
   if (k === "photos" && !f.doc_date) f.doc_date = new Date().toISOString().slice(0, 10);
+  partyFromTax(f);
   autoExpiry(f); readyTick(r);
 }
 function renderInbox() {
@@ -1884,15 +1907,20 @@ function partyLists() {
   h.innerHTML = partyListsHTML();
   return "";
 }
+function allParties() {
+  const P = (S.parties || []).slice(), seen = new Set(P.map(p => p.tax ? "T" + normTax(p.tax) : "N" + plainTxt(p.name)));
+  (S.people_brief || []).forEach(p => { const k = p.tax ? "T" + normTax(p.tax) : "N" + plainTxt(p.name); if (!seen.has(k)) { seen.add(k); P.push({name: p.name, tax: p.tax || "", category: ""}); } });
+  return P;
+}
 function partyListsHTML() {
-  const P = S.parties || [];
+  const P = allParties();
   return `<datalist id="partyNames">${P.map(p => `<option value="${esc(p.name)}">${esc(p.tax || "")}</option>`).join("")}</datalist>
           <datalist id="partyTaxes">${P.filter(p => p.tax).map(p => `<option value="${esc(p.tax)}">${esc(p.name)}</option>`).join("")}</datalist>`;
 }
 function plainTxt(x) { return String(x || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
 function normTax(x) { return String(x || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase().replace(/^(PT|CHE)/, ""); }
 function findParty(by, val) {
-  const P = S.parties || [], v = String(val || "").trim();
+  const P = allParties(), v = String(val || "").trim();
   if (!v) return null;
   if (by === "tax") { const n = normTax(v); return P.find(p => p.tax && normTax(p.tax) === n) || null; }
   const k = plainTxt(v).replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
@@ -1918,6 +1946,14 @@ function partyFromName(f, val) {
   f.party_short = f.party_name = p.name;
   if (p.category && !f.category) f.category = p.category;
   return true;
+}
+/* a NIF read on an expense, an income or a payment receipt, and nobody's name: the saved supplier, client or person
+   with that NIF gives the name */
+function partyFromTax(f) {
+  if (!INV_TYPES.includes(f.doc_type) && f.family !== "invoice") return;
+  if ((f.party_short || "").trim() || !(f.party_tax || "").trim()) return;
+  const p = findParty("tax", f.party_tax);
+  if (p) { f.party_short = f.party_name = p.name; if (p.category && !f.category && f.doc_type !== "comprovativo") f.category = p.category; }
 }
 function docTypeOptions(sel) {
   return (S.doc_types || ["invoice"]).map(x => `<option value="${x}" ${x === (sel || "invoice") ? "selected" : ""}>${t("dt_" + x)}</option>`).join("");
@@ -3315,6 +3351,16 @@ function queueFiles(filter) {
 function queueCount(pid) { return queueFiles(String(pid)).length; }
 function waitingCount(pid) { return queueCount(pid); }
 function openQueue(filter) { qFilter = filter === undefined ? "" : String(filter); qSel = new Set(); qCur = null; show("queue"); }
+/* after any change in Entrada's form: the Arquivar button and the ready marks follow at once, without redrawing
+   the form (a field whose change does not redraw it, like the amount, would leave the button as it was) */
+function qRefreshReady() {
+  if (curView !== "queue") return;
+  const tg = qTargets(), ready = tg.filter(fn => rows[fn] && !rows[fn].item.reading && !rows[fn].need.length);
+  const b = $("qFile");
+  if (b) { b.disabled = !(ready.length && !filing); if (qSel.size > 1) b.firstChild.textContent = t("queue_file_n").replace("{n}", ready.length) + " "; }
+  tg.forEach(fn => { const el = document.querySelector(`#qStrip .qth[data-fn="${CSS.escape(fn)}"]`); if (el && rows[fn]) el.classList.toggle("ready", !rows[fn].item.reading && !rows[fn].need.length); });
+}
+document.addEventListener("change", e => { if (e.target.closest && e.target.closest("#queuePage")) setTimeout(qRefreshReady, 0); });
 function editingQueue() { const a = document.activeElement; return !!(a && a.closest && a.closest("#queuePage") && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); }
 function qTargets() { return qSel.size > 1 ? [...qSel].filter(fn => rows[fn]) : (qCur && rows[qCur] ? [qCur] : []); }
 let qShownCur = null;
@@ -3342,7 +3388,7 @@ function renderQueue() {
   const rentOpts = (S.rentals_brief || []).length ? `<optgroup label="${esc(t("rentals"))}">${S.rentals_brief.map(x => `<option value="r${x.id}" ${rid === x.id ? "selected" : ""}>${esc((x.unit_name || unitKindName(x.unit_kind)) + " | " + (x.address || x.ref))}${x.tenant ? " | " + esc(x.tenant) : ""}</option>`).join("")}</optgroup>` : "";
   const tbtn = k => `<button class="${dt === k ? "on" : ""}" data-k="${k}">${esc(propTypeName(k))}</button>`;
   const stg = p ? stagesOf(p) : (S.all_stages || []);
-  const common = ["photos", "id_owner", "id_client", "despesa", "fatura_comissao", "prop_other"];
+  const common = ["photos", "id_owner", "id_client", "despesa", "fatura_comissao", "comprovativo", "prop_other"];
   // An invoice read as one (from its tax QR code or its text) is shown as one: supplier, tax number, number, date, total, VAT
   const famInv = !many && r && f.family === "invoice";
   // Several selected and all of them invoices: one form for all of them (kind, supplier, tax number, category, process, paid)
@@ -3387,7 +3433,8 @@ function renderQueue() {
         ${many ? `<h2 style="margin:0">${t("queue_many_h").replace("{n}", qSel.size)}</h2>` : `<div class="muted small" style="display:flex;gap:8px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(qCur || "")}</span><span id="qSaved" style="color:#00B050">${r && r.draftAt ? esc(t("q_saved_at").replace("{t}", r.draftAt.slice(11))) : ""}</span></div>
           ${r && r.item.reading ? `<div class="notice">${t("reading_one")}</div>` : ""}${guess ? `<div class="muted small">${esc(guess)}</div>` : ""}
           ${r && r.status === "duplicate" ? `<div class="notice same">${t("already_filed")}</div>` : ""}${r && r.status === "error" ? `<div class="notice">${esc(r.msg || "")}</div>` : ""}
-            ${(() => { if (!r || r.item.reading || many) return ""; const g = qGroups(files).find(x => x.files.includes(qCur)); if (!g) return "";
+            ${qGroupBarHTML()}
+            ${(() => { if (!r || r.item.reading || many || qGroupBack) return ""; const g = qGroups(files).find(x => x.files.includes(qCur)); if (!g) return "";
               return `<div class="notice same" style="margin:6px 0 4px"><b>${esc(t("q_same_here").replace("{n}", g.files.length - 1).replace("{p}", g.name))}</b>
                 <div class="actions" style="margin-top:8px"><button class="btn small" id="qgThis">${t("q_same_sel2").replace("{n}", g.files.length)}</button></div></div>`; })()}
             ${qHint && qHint.fn === qCur && qHint.files.length ? `<div class="notice same" style="margin:6px 0 4px"><b>${esc(t("q_hint").replace("{n}", qHint.files.length).replace("{p}", qHint.name || qHint.tax))}</b>
@@ -3411,13 +3458,24 @@ function renderQueue() {
           <div><label>${t("note")}</label><input type="text" id="qmNote" value="${esc(sameF("note") ?? "")}" placeholder="${esc(sameF("note") === null ? t("q_various") : "")}"></div>
           <label class="check" style="margin-top:6px"><input type="checkbox" id="qmPaid" ${sameF("paid") === "true" || sameF("paid") === "1" ? "checked" : ""}> ${t("paid")}</label>
           <div class="muted small">${t("q_many_help")}</div>` : ""}
-        ${manyInv ? "" : isInv && !many ? `<div class="qtypes">${INV_TYPES.map(k => `<button class="${dtInv === k ? "on" : ""}" data-k="${k}">${esc(t(famInv ? (k === "despesa" ? "expense" : "income") : "") || propTypeName(k))}</button>`).join("")}<button data-k="">${t("inv_not_invoice")}</button></div>` : `
+        ${manyInv ? "" : isInv && !many ? `<div class="qtypes">${INV_TYPES.map(k => `<button class="${dtInv === k ? "on" : ""}" data-k="${k}">${esc(famInv && k === "despesa" ? t("expense") : famInv && k === "fatura_comissao" ? t("income") : propTypeName(k))}</button>`).join("")}<button data-k="">${t("inv_not_invoice")}</button></div>` : `
         <div class="tsearch"><input type="text" id="qType" autocomplete="off" placeholder="${esc(t("type_search_ph"))}" value="${esc(dt ? propTypeName(dt) : "")}">
           <div class="tsug" id="qSug" style="display:none"></div></div>
         <div class="qtypes" style="margin-top:8px">${common.map(tbtn).join("")}</div>`}
         ${(isInv && !many) || manyInv ? "" : `<button class="btn link" id="qAllTypes" style="margin-top:6px">${qShowAll ? t("types_hide") : t("types_all")}</button>
         ${qShowAll ? groups : ""}`}
-        ${isInv && !many ? `<div class="grid2" style="margin-top:10px">
+        ${isInv && !many && dt === "comprovativo" ? `<div class="qtypes" style="margin-top:10px"><button class="${f.pay_dir !== "in" ? "on" : ""}" data-pd="out">${t("pay_out")}</button>
+            <button class="${f.pay_dir === "in" ? "on" : ""}" data-pd="in">${t("pay_in")}</button></div>
+          <div class="grid2" style="margin-top:10px">
+            <div><label>${t(f.pay_dir === "in" ? "pay_from" : "pay_to")} *</label><input type="text" id="qSup" list="partyNames" autocomplete="off" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}" placeholder="${esc(t("pay_who_ph"))}"></div>
+            <div><label>NIF</label><input type="text" id="qTax" list="partyTaxes" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
+            <div><label>${t("col_date")}</label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
+            <div><label>${t("pay_amount")} (€) *</label><input type="text" id="qAmt" class="${num(f.total) ? "" : "warn"}" value="${esc(f.total || "")}"></div>
+            <div><label>${t("pay_ref")}</label><input type="text" id="qNum" value="${esc(f.number || "")}"></div>
+            <div><label>${t("note")}</label><input type="text" id="qNote" value="${esc(f.note || "")}"></div></div>
+          <label>${t("pay_invoice")}</label><select id="qPays"><option value="">${t("pay_invoice_none")}</option></select>
+          <div class="muted small" id="qPaysHelp">${t("pay_help")}</div>` : ""}
+        ${isInv && !many && dt !== "comprovativo" ? `<div class="grid2" style="margin-top:10px">
             <div><label>${t(dtInv === "despesa" ? "exp_supplier" : "inv_client")} *</label><input type="text" id="qSup" list="partyNames" autocomplete="off" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}"></div>
             <div><label>NIF</label><input type="text" id="qTax" list="partyTaxes" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
             <div><label>${t("inv_number")}</label><input type="text" id="qNum" value="${esc(f.number || "")}"></div>
@@ -3471,12 +3529,15 @@ function renderQueue() {
     undoRows(t("bulk_type"), tg);
     if (famInv) {                                   // an invoice: expense, income, or not an invoice after all
       const k = b.dataset.k;
-      if (k) setFamily(f, k === "despesa" ? "expense" : "income");
+      if (k === "comprovativo") { setFamily(f, "property"); f.doc_type = "comprovativo"; recheck(r); }
+      else if (k) setFamily(f, k === "despesa" ? "expense" : "income");
       else { setFamily(f, "property"); f.doc_type = ""; }
       readyTick(r); renderQueue(); return;
     }
     tg.forEach(fn => setDocType(fn, b.dataset.k)); renderQueue(); });
   bindF0("qCat2", e => { setCat(f, e.target.value); });
+  $("queuePage").querySelectorAll("[data-pd]").forEach(b => b.onclick = () => { f.pay_dir = b.dataset.pd; f.pays_id = null; renderQueue(); draftSoon(); });
+  if ($("qPays")) { qPaysFill(f); $("qPays").onchange = e => { f.pays_id = +e.target.value || null; f.pays_auto = false; draftSoon(); }; }
   bindF0("qNote", e => { f.note = e.target.value.trim(); });
   if ($("qPaid")) $("qPaid").onchange = e => { f.paid = e.target.checked; draftSoon(); };
   // the form for several invoices: what is typed goes to all of them; an empty field changes nothing
@@ -3520,7 +3581,7 @@ function renderQueue() {
   if ($("qType")) typeSearch($("qType"), $("qSug"), p, async k => { undoRows(t("bulk_type"), tg); tg.forEach(fn => setDocType(fn, k)); renderQueue(); });
   const bindF = (id, fn2) => $(id) && ($(id).onchange = fn2);
   function bindF0(id, fn2) { if ($(id)) $(id).onchange = fn2; }
-  bindF("qAmt", e => { f.total = e.target.value; recheck(r); });
+  bindF("qAmt", e => { f.total = e.target.value; recheck(r); if ($("qPays")) qPaysFill(f); });
   bindF("qCat", e => { f.exp_cat = e.target.value; });
   bindF("qProv", e => { f.provider = e.target.value; });
   bindF("qSup", e => { f.party_short = f.party_name = e.target.value.trim(); f.guessed = false; partyFromName(f, f.party_short); recheck(r); renderQueue(); qLookSimilar(qCur); });
@@ -3546,6 +3607,7 @@ function renderQueue() {
   if ($("qAllCk")) $("qAllCk").onchange = e => { qSel = e.target.checked ? new Set(files) : new Set(); if (qSel.size === 1) qCur = [...qSel][0]; renderQueue(); };
   qLassoBind($("qStrip"));
   qBatchBind();
+  qGroupBarBind();
   if ($("qfBack")) {
     const go = d => { const i = files.indexOf(qCur) + d; if (i >= 0 && i < files.length) { qCur = files[i]; renderQueue(); } };
     $("qfBack").onclick = () => qFocusSet(false); $("qfPrev").onclick = () => go(-1); $("qfNext").onclick = () => go(1);
@@ -3631,6 +3693,24 @@ function qBatchHTML(tg) {
         <td><input type="checkbox" class="qbIn" data-k="paid" ${f.paid === true || f.paid === "1" || f.paid === 1 ? "checked" : ""} ${isI ? "" : "disabled"}></td>${tail(fn)}</tr>`; }).join("")}
     </tbody></table></div>`;
 }
+/* one document of the group opened on its own (double click on its row): the whole form for it, then back to the
+   group as it was */
+let qGroupBack = null;
+function qOpenFromGroup(fn) { qGroupBack = [...qSel]; qSel = new Set(); qCur = fn; renderQueue(); }
+function qGroupBarHTML() {
+  if (!qGroupBack || qSel.size > 1 || !qCur || !qGroupBack.includes(qCur)) return "";
+  const g = qGroupBack.filter(x => rows[x]), i = g.indexOf(qCur);
+  return `<div class="notice qgback"><b>${t("q_grp_pos").replace("{i}", i + 1).replace("{n}", g.length)}</b>
+    <button class="btn ghost small" id="qgbPrev" ${i <= 0 ? "disabled" : ""}>&lsaquo;</button><button class="btn ghost small" id="qgbNext" ${i >= g.length - 1 ? "disabled" : ""}>&rsaquo;</button>
+    <span style="flex:1"></span><button class="btn small" id="qgbBack">&larr; ${t("q_grp_back")}</button></div>`;
+}
+function qGroupBarBind() {
+  if (!$("qgbBack")) return;
+  const g = () => qGroupBack.filter(x => rows[x]);
+  $("qgbBack").onclick = () => { qSel = new Set(g()); if (qSel.size === 1) qCur = [...qSel][0]; qGroupBack = null; renderQueue(); };
+  $("qgbPrev").onclick = () => { const l = g(), i = l.indexOf(qCur); if (i > 0) { qCur = l[i - 1]; renderQueue(); } };
+  $("qgbNext").onclick = () => { const l = g(), i = l.indexOf(qCur); if (i < l.length - 1) { qCur = l[i + 1]; renderQueue(); } };
+}
 function qBatchState(fn) {
   const x = rows[fn]; if (!x) return "";
   return x.item.reading ? t("reading_one") : qReady(fn) ? `<span style="color:#00B050">${t("q_ready1")}</span>` : `<span style="color:var(--red)">${esc(needText(x))}</span>`;
@@ -3652,6 +3732,7 @@ function qBatchBind() {
       draftSoon();
     });
     tr.querySelector(".qbimg").onclick = () => qPeek(fn);
+    tr.ondblclick = e => { if (e.target.closest("input, button, img, select")) return; qOpenFromGroup(fn); };
     tr.querySelector(".qbOut").onclick = () => { qSel.delete(fn); if (qSel.size === 1) qCur = [...qSel][0]; renderQueue(); };
   });
   // the counts and the buttons follow once the typing in the table is over
@@ -3666,6 +3747,24 @@ function qPeek(fn) {
     <div class="actions"><button class="btn ghost" onclick="closeModal()">${t("close")}</button></div>`, "wide");
   showPages($("qPeekPv"), "file=" + encodeURIComponent(fn), "/preview/inbox/" + encodeURIComponent(fn) + "?m=" + encodeURIComponent(x.item.modified))
     .then(() => qZoomBind($("qPeekPv")));
+}
+/* a payment receipt: the invoices of the same person or supplier (the right side: paid out pays an expense, received
+   pays an income), not paid first. One not paid with the same amount is chosen for you. */
+async function qPaysFill(f) {
+  const sel = $("qPays"); if (!sel) return;
+  const who = (f.party_tax || "").trim() || (f.party_short || "").trim();
+  if (!who) return;
+  let list = [];
+  try { list = (await api("/api/invoices?q=" + encodeURIComponent(who))).invoices; } catch (e) { return; }
+  const kind = f.pay_dir === "in" ? "income" : "expense", amt = num(f.total);
+  list = list.filter(d => !d.is_payment && d.kind === kind).sort((a, b) => (+a.paid - +b.paid) || (b.doc_date || "").localeCompare(a.doc_date || ""));
+  if (!f.pays_id && f.pays_auto !== false && amt) {
+    const same = list.filter(d => !+d.paid && d.amount != null && Math.abs(Math.abs(d.amount) - amt) < 0.005);
+    if (same.length === 1) { f.pays_id = same[0].id; f.pays_auto = true; draftSoon(); }
+  }
+  if (!$("qPays")) return;
+  sel.innerHTML = `<option value="">${t("pay_invoice_none")}</option>` + list.slice(0, 80).map(d => `<option value="${d.id}" ${+f.pays_id === d.id ? "selected" : ""}>${esc([d.number || "?", fmtD(d.doc_date), d.amount != null ? fmtMoney(Math.abs(d.amount)) + " €" : "", +d.paid ? "(" + t("paid") + ")" : ""].filter(Boolean).join(" | "))}</option>`).join("");
+  if (f.pays_auto && f.pays_id && $("qPaysHelp")) $("qPaysHelp").textContent = t("pay_auto");
 }
 function qReady(fn) { const x = rows[fn]; return x && !x.item.reading && !x.need.filter(n => n !== "dup").length && x.status !== "duplicate" && x.status !== "error"; }
 function qReadyFiles(files) { return files.filter(qReady); }
@@ -4701,19 +4800,20 @@ function ivInit() {
 }
 function ivDupKeys(list) {
   const n = {};
+  list = list.filter(d => !d.is_payment);
   list.forEach(d => { const k = d.number ? normTax(d.party_tax || d.party_name) + "|" + plainTxt(d.number).replace(/[^a-z0-9]/g, "") : ""; if (k) n[k] = (n[k] || 0) + 1; });
-  return d => { const k = d.number ? normTax(d.party_tax || d.party_name) + "|" + plainTxt(d.number).replace(/[^a-z0-9]/g, "") : ""; return k && n[k] > 1; };
+  return d => { if (d.is_payment) return false; const k = d.number ? normTax(d.party_tax || d.party_name) + "|" + plainTxt(d.number).replace(/[^a-z0-9]/g, "") : ""; return k && n[k] > 1; };
 }
-const IV_CHECKS = {noamt: d => d.amount == null, notax: d => !(d.party_tax || "").trim(), nonum: d => !(d.number || "").trim(), unpaid: d => !+d.paid};
+const IV_CHECKS = {noamt: d => d.amount == null, notax: d => !(d.party_tax || "").trim(), nonum: d => !d.is_payment && !(d.number || "").trim(), unpaid: d => !d.is_payment && !+d.paid};
 async function renderInvoices() {
   ivInit();
   const [a, b] = ivPeriod();
   let r, pk;
   try {
-    [r, pk] = await Promise.all([api(`/api/invoices?from=${a}&to=${b}&kind=${IV.kind}&pid=${IV.pid}&q=${encodeURIComponent(IV.q)}`), api("/api/invoices/picked")]);
+    [r, pk] = await Promise.all([api(`/api/invoices?from=${a}&to=${b}&kind=${IV.kind === "payment" ? "" : IV.kind}&pid=${IV.pid}&q=${encodeURIComponent(IV.q)}`), api("/api/invoices/picked")]);
   } catch (e) { fail(e); return; }
   const picked = new Set(pk.ids);
-  const base = IV.only ? pk.invoices : r.invoices;
+  const base = (IV.only ? pk.invoices : r.invoices).filter(d => IV.kind !== "payment" || d.is_payment);
   const isDup = ivDupKeys(base);
   const cnt = {dup: base.filter(isDup).length};
   Object.keys(IV_CHECKS).forEach(k => cnt[k] = base.filter(IV_CHECKS[k]).length);
@@ -4738,7 +4838,7 @@ async function renderInvoices() {
     <div class="filters" style="margin-bottom:10px">
       <select id="ivY" style="width:auto"><option value="any" ${IV.year === "any" ? "selected" : ""}>${t("inv_any_year")}</option>${yearOpts(IV.year)}</select>
       <select id="ivM" style="width:auto" ${IV.year === "any" ? "disabled" : ""}>${periodOpts(IV.month)}</select>
-      <select id="ivK" style="width:auto"><option value="">${t("inv_all_kinds")}</option><option value="income" ${IV.kind === "income" ? "selected" : ""}>${t("income")}</option><option value="expense" ${IV.kind === "expense" ? "selected" : ""}>${t("expense")}</option></select>
+      <select id="ivK" style="width:auto"><option value="">${t("inv_all_kinds")}</option><option value="income" ${IV.kind === "income" ? "selected" : ""}>${t("income")}</option><option value="expense" ${IV.kind === "expense" ? "selected" : ""}>${t("expense")}</option><option value="payment" ${IV.kind === "payment" ? "selected" : ""}>${t("pay_proofs")}</option></select>
       <select id="ivP" style="width:auto;max-width:220px"><option value="">${t("inv_all_procs")}</option><option value="none" ${IV.pid === "none" ? "selected" : ""}>${t("inv_no_proc")}</option>
         ${P.map(p => `<option value="${p.id}" ${String(IV.pid) === String(p.id) ? "selected" : ""}>${esc(p.ref)}</option>`).join("")}</select>
       <select id="ivC" style="width:auto;max-width:200px"><option value="">${t("inv_cat_all")}</option>${catsHere.map(c => `<option ${IV.cat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
@@ -4769,10 +4869,10 @@ async function renderInvoices() {
       ${shown.map(d => `<tr class="r ${picked.has(d.id) ? "picked" : ""}" data-id="${d.id}"><td onclick="event.stopPropagation()"><input type="checkbox" class="ivPick" data-id="${d.id}" ${picked.has(d.id) ? "checked" : ""}></td>
         <td style="white-space:nowrap">${esc(fmtD(d.doc_date))}</td><td><span class="kdot ${d.kind}" title="${esc(t(d.kind))}"></span></td>
         <td class="wrap">${esc(d.party_name || "")}${d.party_tax ? `<div class="muted small">${esc(d.party_tax)}</div>` : `<div class="small" style="color:var(--red)">${t("inv_no_nif")}</div>`}</td>
-        <td class="small">${esc(d.number || "")}${isDup(d) ? `<div class="small" style="color:var(--red)">${t("inv_dup_mark")}</div>` : ""}</td>
+        <td class="small">${d.is_payment ? `<span class="tagpay">${t("pay_tag")}</span>${d.pays_number ? `<div class="muted small">&rarr; ${esc(d.pays_number)}</div>` : ""}<div>${esc(d.number || "")}</div>` : esc(d.number || "")}${isDup(d) ? `<div class="small" style="color:var(--red)">${t("inv_dup_mark")}</div>` : ""}</td>
         <td class="small">${esc(d.category || "")}</td><td class="small">${d.ref ? esc(d.ref) : `<span class="muted">${t("inv_general")}</span>`}</td>
         <td class="num" style="white-space:nowrap">${d.amount == null ? `<span style="color:var(--red)">?</span>` : fmtMoney(d.amount) + " €"}</td><td class="num small">${d.vat_amount == null ? "" : fmtMoney(d.vat_amount)}</td>
-        <td onclick="event.stopPropagation()"><button class="btn link ivPaid" data-id="${d.id}" title="${esc(t("inv_paid_toggle"))}" style="${+d.paid ? "" : "color:var(--shadow)"}">${+d.paid ? "✓ " + t("yes") : t("no")}</button></td>
+        <td onclick="event.stopPropagation()">${d.is_payment ? `<span class="muted">&ndash;</span>` : `<button class="btn link ivPaid" data-id="${d.id}" title="${esc(t("inv_paid_toggle"))}" style="${+d.paid ? "" : "color:var(--shadow)"}">${+d.paid ? "✓ " + t("yes") : t("no")}</button>${d.proof_id ? `<div><button class="btn link small" onclick="previewDoc(${d.proof_id})">${t("pay_see_proof")}</button></div>` : ""}`}</td>
         <td onclick="event.stopPropagation()"><button class="btn link" onclick="invEdit(${d.id})">${t("edit")}</button></td></tr>`).join("")}</tbody></table></div>
       ${list.length > shown.length ? `<div style="text-align:center;margin-top:10px"><button class="btn ghost small" onclick="IV.limit += 300; renderInvoices()">${t("inv_more").replace("{n}", list.length - shown.length)}</button></div>` : ""}`
       : `<div class="notice" id="ivEmpty" style="margin-top:6px">${IV.chk || IV.cat ? t("inv_none_filter") : t("inv_none")}</div>`}
@@ -4897,7 +4997,7 @@ function partyEdit(key) {
 }
 function ivTotals(list) {
   const T = {income: 0, expense: 0, vat_out: 0, vat_in: 0};
-  list.forEach(d => { if (d.amount != null) T[d.kind] += d.amount; if (d.vat_amount != null) T[d.kind === "income" ? "vat_out" : "vat_in"] += d.vat_amount; });
+  list.forEach(d => { if (d.is_payment) return;   /* a receipt: its invoice is already counted */ if (d.amount != null) T[d.kind] += d.amount; if (d.vat_amount != null) T[d.kind === "income" ? "vat_out" : "vat_in"] += d.vat_amount; });
   return T;
 }
 async function ivClear() {

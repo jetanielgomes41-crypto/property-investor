@@ -396,6 +396,7 @@ PROP_SIGNS = [
     ("proposta", r"proposta de (compra|aquisicao|arrendamento)|\bproposta\b"),
     ("credito", r"relatorio de avaliacao|avaliacao bancaria|aprovacao de credito|credito (a|a) habitacao|credito habitacao|\bfin\b ficha de informacao"),
     ("sinal", r"\bsinal\b e principio de pagamento|comprovativo de sinal|a titulo de sinal"),
+    ("comprovativo", r"comprovativo de (transferencia|pagamento|operacao)|transferencia (sepa|bancaria|imediata|interbancaria)|iban (do )?(beneficiario|destino|ordenante)|ordem de transferencia|detalhe da (operacao|transferencia)|nome do beneficiario"),
     ("plantas", r"\bplantas?\b|\balcados?\b|\bcortes?\b"),
     ("id_owner", r"cartao de cidadao|citizen card|\bpassaporte\b|bilhete de identidade|autorizacao de residencia"),
 ]
