@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.5.5"
+APP_VERSION = "1.5.6"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -2572,7 +2572,7 @@ def invoices_request():
             rq = core.REQ.get(b["token"])
             if not rq:
                 raise ValueError("err_list_gone")
-            return jsonify(core.check_request(rq["name"], rq.get("data") or b"", rq.get("text") or "", b.get("cols") or {}))
+            return jsonify(core.check_request(rq["name"], rq.get("data") or b"", rq.get("text") or "", b.get("cols") or {}, b.get("sheets") or None))
         return jsonify(core.check_request("", b"", b.get("text") or ""))
     except ValueError as e:
         return err(str(e))

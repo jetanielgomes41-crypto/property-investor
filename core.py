@@ -5672,14 +5672,16 @@ def _req_cell_text(v):
 
 
 def _req_rows(name, data, text):
-    """The list as rows of cells: [(sheet row number or None, [values], fill colour or '')], and the sheet's name."""
+    """Every sheet of the list as rows of cells: [([(sheet row number or None, [values], fill colour or '')], sheet name)]."""
     import csv as _csv
     ext = os.path.splitext(name or "")[1].lower()
     if data and ext in (".xlsx", ".xlsm"):
         from openpyxl import load_workbook
         wb = load_workbook(io.BytesIO(data), data_only=True)
-        best = None
+        sheets = []
         for ws in wb.worksheets:
+            if getattr(ws, "sheet_state", "visible") != "visible":
+                continue
             out = []
             for row in ws.iter_rows():
                 vals = [c.value for c in row]
@@ -5694,17 +5696,15 @@ def _req_rows(name, data, text):
                     except Exception:
                         pass
                 out.append((row[0].row if row else None, vals, fill))
-            n = sum(1 for _, v, _ in out if any(_req_cell_text(x) for x in v))
-            if best is None or n > best[2]:
-                best = (out, ws.title, n)
-        return (best[0], best[1]) if best else ([], "")
+            sheets.append((out, ws.title))
+        return sheets
     if data and ext == ".xls":
         try:
             import xlrd
         except ImportError:
             raise ValueError("err_list_xls")
         book = xlrd.open_workbook(file_contents=data)
-        best = None
+        sheets = []
         for sh in book.sheets():
             out = []
             for r in range(sh.nrows):
@@ -5719,10 +5719,8 @@ def _req_rows(name, data, text):
                             pass
                     vals.append(cell.value)
                 out.append((None, vals, ""))
-            n = sum(1 for _, v, _ in out if any(_req_cell_text(x) for x in v))
-            if best is None or n > best[2]:
-                best = (out, sh.name, n)
-        return (best[0], best[1]) if best else ([], "")
+            sheets.append((out, sh.name))
+        return sheets
     if data and ext in (".ods", ".numbers"):
         raise ValueError("err_list_format")
     if data:
@@ -5734,7 +5732,7 @@ def _req_rows(name, data, text):
                 continue
     text = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text:
-        return [], ""
+        return []
     lines = [ln for ln in text.split("\n")]
     sample = "\n".join(lines[:20])
     delim = max(("\t", ";", ",", "|"), key=lambda d: sample.count(d))
@@ -5742,7 +5740,7 @@ def _req_rows(name, data, text):
         rows_ = [re.split(r"\s{2,}|\s+[-–]\s+", ln.strip()) for ln in lines]
     else:
         rows_ = list(_csv.reader(lines, delimiter=delim))
-    return [(None, r, "") for r in rows_], ""
+    return [([(None, r, "") for r in rows_], "")]
 
 
 def _req_kind_of(v):
@@ -5780,7 +5778,7 @@ def _req_date(v):
     return ""
 
 
-def read_request_list(name="", data=b"", text="", cols=None):
+def read_request_list(name="", data=b"", text="", cols=None, want_sheets=None):
     """Reads the accountant's list in any layout: finds the header row by its words (data, fornecedor, NIF, número,
     valor and their English names) or, without one, guesses each column from its values."""
     if not data and text and not re.search(r"[\t;|]", text[:3000]):
@@ -5790,7 +5788,36 @@ def read_request_list(name="", data=b"", text="", cols=None):
         for it in items:
             it["cells"] = [it.pop("_line")]
         return {"items": items, "sheet": "", "columns": {"name": 0}, "header": [""], "header_row": None, "width": 1}
-    rows_, sheet = _req_rows(name, data, text)
+    parsed = []
+    for rows_, sheet in _req_rows(name, data, text):
+        try:
+            parsed.append(_req_parse_sheet(rows_, sheet, cols))
+        except ValueError:
+            continue                           # an empty tab, or one with nothing that looks like an invoice
+    if not parsed:
+        raise ValueError("err_list_empty")
+    # a tab is a list of invoices when its header names what identifies one (number, ATCUD or NIF) and something more;
+    # all such tabs are read (lists split by month). A summary or notes tab is left out. With none, the fullest tab.
+    ident = lambda p: sum(1 for it in p["items"] if it["number"] or it["atcud"] or it["nif"])
+    good = [p for p in parsed if p["hdr_n"] >= 2 and any(k in p["hdr_keys"] for k in ("number", "atcud", "nif")) and ident(p)]
+    keep = good or [max(parsed, key=lambda p: (ident(p), len(p["items"])))]
+    if want_sheets:
+        chosen = [p for p in parsed if p["sheet"] in want_sheets]
+        keep = chosen or keep
+    items = []
+    for p in keep:
+        for it in p["items"]:
+            it["sheet"] = p["sheet"]
+            items.append(it)
+    main = max(keep, key=lambda p: len(p["items"]))
+    return {"items": items, "sheet": main["sheet"], "columns": main["columns"], "header": main["header"], "header_row": main["header_row"],
+            "width": main["width"],
+            "sheets": [{"name": p["sheet"], "count": len(p["items"]), "used": any(p is q for q in keep), "columns": p["columns"], "header_row": p["header_row"],
+                        "width": p["width"]} for p in parsed]}
+
+
+def _req_parse_sheet(rows_, sheet, cols=None):
+    """One tab of the list: its header row, which column is what, and its rows as items."""
     rows_ = [r for r in rows_ if any(_req_cell_text(x) for x in r[1])]
     if not rows_:
         raise ValueError("err_list_empty")
@@ -5825,6 +5852,7 @@ def read_request_list(name="", data=b"", text="", cols=None):
     if best_n < 2:
         best_h, best_map = None, {}
     body = rows_[best_h + 1:] if best_h is not None else rows_
+    hdr_keys = set(best_map) if best_h is not None else set()   # named by the header, not guessed from the values
     fixed = set()
     if cols:                                   # the user said which column is what: that wins, "-1" means none
         for k, v in cols.items():
@@ -5868,7 +5896,8 @@ def read_request_list(name="", data=b"", text="", cols=None):
     if not items:
         raise ValueError("err_list_empty")
     header = [_req_cell_text(x) for x in rows_[best_h][1]] if best_h is not None else []
-    return {"items": items, "sheet": sheet, "columns": best_map, "header": header, "header_row": rows_[best_h][0] if best_h is not None else None, "width": width}
+    return {"items": items, "sheet": sheet, "columns": best_map, "header": header, "header_row": rows_[best_h][0] if best_h is not None else None, "width": width,
+            "hdr_n": best_n if best_h is not None else 0, "hdr_keys": sorted(hdr_keys)}
 
 
 def _req_free_line(ln):
@@ -5954,10 +5983,10 @@ def _req_score(it, d):
     return sc
 
 
-def check_request(name="", data=b"", text="", cols=None):
+def check_request(name="", data=b"", text="", cols=None, sheets=None):
     """Reads the list and looks for every invoice in it. Found ones are ticked in Faturas."""
     import secrets
-    parsed = read_request_list(name, data, text, cols)
+    parsed = read_request_list(name, data, text, cols, sheets)
     docs = list_invoices()
     found, missing, skipped = [], [], {"sent": 0, "done": 0}
     for i, it in enumerate(parsed["items"]):
@@ -5988,7 +6017,8 @@ def check_request(name="", data=b"", text="", cols=None):
     REQ[tok] = dict(parsed, name=name or "Lista.xlsx", data=data, text=text)
     if found:
         picked_set(add=[f["doc"]["id"] for f in found])
-    return {"token": tok, "name": name or "", "sheet": parsed["sheet"], "total": len(parsed["items"]), "found": found, "missing": missing, "skipped": skipped,
+    return {"token": tok, "name": name or "", "sheet": parsed["sheet"], "total": len(parsed["items"]),
+            "sheets": [{k: x[k] for k in ("name", "count", "used")} for x in parsed.get("sheets") or []], "found": found, "missing": missing, "skipped": skipped,
             "columns": sorted(k for k in parsed["columns"] if k in REQ_KEYS), "colmap": {k: v for k, v in parsed["columns"].items() if k in REQ_KEYS},
             "header": parsed["header"] or [f"{_col_letter(i)}" for i in range(parsed["width"])], "width": parsed["width"],
             "sample": [it["cells"] for it in parsed["items"][:3]]}
@@ -6035,23 +6065,27 @@ def request_reply(tok, sent_ids, names):
         return "missing"
     if ext in (".xlsx", ".xlsm") and rq.get("data"):
         wb = load_workbook(io.BytesIO(rq["data"]))
-        ws = wb[rq["sheet"]] if rq["sheet"] in wb.sheetnames else wb.active
-        scol = (rq["columns"].get("status") + 1) if "status" in rq["columns"] else (rq["width"] + 1)
-        if rq.get("header_row"):
-            hc = ws.cell(rq["header_row"], scol)
-            if not hc.value:
-                hc.value = label
-                hc.font = Font(bold=True)
-        last = max(scol, rq["width"])
-        for it in rq["items"]:
-            st = state_of(it)
-            if st is None or not it.get("row"):
-                continue
-            fill = green if st == "sent" else red
-            for c in range(1, last + 1):
-                ws.cell(it["row"], c).fill = fill
-            ws.cell(it["row"], scol).value = (f"{sent_word} {today}" + (f" - {names.get(it['doc_id'], '')}" if names.get(it.get("doc_id")) else "")) if st == "sent" else f"{miss_word} ({today})"
-        ws.column_dimensions[ws.cell(1, scol).column_letter].width = 40
+        metas = {m["name"]: m for m in (rq.get("sheets") or []) if m.get("used")} or {rq["sheet"]: rq}
+        for sname, m in metas.items():
+            ws = wb[sname] if sname in wb.sheetnames else wb.active
+            scol = (m["columns"].get("status") + 1) if "status" in m["columns"] else (m["width"] + 1)
+            if m.get("header_row"):
+                hc = ws.cell(m["header_row"], scol)
+                if not hc.value:
+                    hc.value = label
+                    hc.font = Font(bold=True)
+            last = max(scol, m["width"])
+            for it in rq["items"]:
+                if (it.get("sheet") or rq["sheet"]) != sname:
+                    continue
+                st = state_of(it)
+                if st is None or not it.get("row"):
+                    continue
+                fill = green if st == "sent" else red
+                for c in range(1, last + 1):
+                    ws.cell(it["row"], c).fill = fill
+                ws.cell(it["row"], scol).value = (f"{sent_word} {today}" + (f" - {names.get(it['doc_id'], '')}" if names.get(it.get("doc_id")) else "")) if st == "sent" else f"{miss_word} ({today})"
+            ws.column_dimensions[ws.cell(1, scol).column_letter].width = 40
         out_name = os.path.splitext(rq["name"])[0] + (" - resposta " if lang == "pt" else " - reply ") + date.today().isoformat() + ".xlsx"
     else:
         wb = Workbook()

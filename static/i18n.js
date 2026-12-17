@@ -1987,3 +1987,17 @@ Object.assign(T.pt, {q_view_strip: "Ver miniaturas em baixo", q_view_list: "Ver 
 Object.assign(T.en, {q_view_strip: "Small previews at the bottom", q_view_list: "List on the left", q_ck_h: "Tick to work on several at once", q_n_sel: "{n} ticked"});
 Object.assign(T.pt, {queue_page_help: "Clique abre o documento, duplo clique abre em ecrã inteiro. Marque as caixas (ou arraste por cima) para tratar vários de uma vez. Enter arquiva."});
 Object.assign(T.en, {queue_page_help: "Click opens the document, double click opens it full screen. Tick the boxes (or drag over them) to handle several at once. Enter files."});
+Object.assign(T.pt, {q_groups: "Mesmo fornecedor ou pessoa:", q_dup_short: "Já arquivado", q_dup_all: "Descartar os {n} já arquivados",
+  q_same_here: "«{p}» aparece em mais {n} documento(s) da Entrada.", q_same_sel2: "Selecionar os {n} para tratar juntos"});
+Object.assign(T.en, {q_groups: "Same supplier or person:", q_dup_short: "Already filed", q_dup_all: "Discard the {n} already filed",
+  q_same_here: "\"{p}\" is on {n} more document(s) in Entrada.", q_same_sel2: "Select the {n} to handle together"});
+Object.assign(T.pt, {req_tabs: "Separadores:", req_tabs_read: "Ler os separadores marcados"});
+Object.assign(T.en, {req_tabs: "Tabs:", req_tabs_read: "Read the ticked tabs"});
+Object.assign(T.pt, {q_batch_title: "{n} documentos juntos", q_batch_ready: "{r} de {n} prontos a arquivar",
+  q_batch_help: "Aqui o que é de cada um (número, data, valor, pago). À direita o que é comum a todos.",
+  q_batch_peek: "Clique para ver o documento em grande", q_batch_out: "Tirar deste grupo", q_ready1: "Pronto"});
+Object.assign(T.en, {q_batch_title: "{n} documents together", q_batch_ready: "{r} of {n} ready to file",
+  q_batch_help: "Here what belongs to each one (number, date, amount, paid). On the right what they all share.",
+  q_batch_peek: "Click to see the document large", q_batch_out: "Take out of this group", q_ready1: "Ready"});
+Object.assign(T.pt, {q_many_help: "O que escrever aqui vale para todas as selecionadas. Um campo vazio não muda nada. O número, a data, o total e o pago de cada uma mudam-se na tabela ao lado."});
+Object.assign(T.en, {q_many_help: "What you type here goes to all the selected ones. An empty field changes nothing. Each one's number, date, total and paid are changed in the table beside it."});

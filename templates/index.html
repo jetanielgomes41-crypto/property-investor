@@ -176,6 +176,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px 20px;margin-bottom:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 16px}
+.rqtabs{margin:6px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 0}
 .rqcols{margin:6px 0 10px;border:1px solid var(--line);border-radius:6px;padding:8px 12px}.rqcols summary{cursor:pointer;font-size:13px}.rqcols .grid3>div{min-width:0}
 @media (max-width:700px){.rqcols .grid3{grid-template-columns:1fr 1fr}}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 16px}
@@ -323,6 +324,7 @@ tr.ir .dupline{color:#FF4040}
 .qth.reading{opacity:.5}
 .qth{position:relative}.qth .qdr{display:none;position:absolute;top:6px;right:6px;background:var(--red);color:#fff;font-size:11px;line-height:1;padding:3px 4px;border-radius:3px;z-index:1}
 .qth.draft .qdr{display:block}
+.qth.isdup{border-color:var(--red)!important;opacity:.75}.qth .dupl{color:var(--red);font-weight:700}
 .qmain.qlistmode{grid-template-columns:250px minmax(0,1fr) 400px}
 .qlist{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:6px;background:#0a0a0a}
 .qlhead{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 8px;border-bottom:1px solid var(--line);flex:none}
@@ -337,6 +339,13 @@ body.qfocus .qlist{display:none!important}
 body.qfocus .qmain.qlistmode{grid-template-columns:minmax(0,1fr) 460px}
 @media (max-width:1180px){.qmain.qlistmode{grid-template-columns:210px minmax(0,1fr) 340px}}
 @media (max-width:900px){.qmain.qlistmode{grid-template-columns:1fr;grid-template-rows:170px auto auto}.qmain.qlistmode .qpv{min-height:360px}}
+.qpv.qbatch{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:10px;overflow:hidden}
+.qbhead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px;flex:none}
+.qbwrap{overflow:auto;min-height:0;flex:1}
+.qbt td{vertical-align:middle}.qbt input[type=text]{padding:5px 7px;font-size:13px;min-width:0;width:130px}
+.qbt tr.ok td:first-child{box-shadow:inset 3px 0 0 #00B050}
+.qbimg{width:38px;height:50px;object-fit:cover;background:#fff;cursor:zoom-in;display:block}
+@media (max-width:1180px){.qbt input[type=text]{width:96px}}
 .qgroups{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-2px 0 10px;flex:none}
 .qgchip{background:#111;border:1px solid #333;color:var(--white);border-radius:14px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:var(--body)}
 .qgchip:hover{border-color:var(--glacier)}.qgchip.on{border-color:var(--red);background:#1a0000}.qgchip .ok{color:#00B050}
@@ -3297,7 +3306,10 @@ function waitingCount(pid) { return queueCount(pid); }
 function openQueue(filter) { qFilter = filter === undefined ? "" : String(filter); qSel = new Set(); qCur = null; show("queue"); }
 function editingQueue() { const a = document.activeElement; return !!(a && a.closest && a.closest("#queuePage") && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); }
 function qTargets() { return qSel.size > 1 ? [...qSel].filter(fn => rows[fn]) : (qCur && rows[qCur] ? [qCur] : []); }
+let qShownCur = null;
 function renderQueue() {
+  const keepL = $("qStrip") ? [$("qStrip").scrollTop, $("qStrip").scrollLeft] : null;
+  const keepF = document.querySelector("#queuePage .qform") ? document.querySelector("#queuePage .qform").scrollTop : 0;
   const all = queueFiles(""), files = queueFiles(qFilter);
   if (qFilter && !files.length && all.length) { qFilter = ""; return renderQueue(); }
   if (!files.includes(qCur)) qCur = files.find(fn => !rows[fn].item.reading) || files[0] || null;
@@ -3339,9 +3351,9 @@ function renderQueue() {
   const cats = (S.exp_cat_names || {})[L] || (S.exp_cat_names || {}).en || {};
   const pages = r && r.item.read ? r.item.read.pages || 1 : 1;
   const qItems = files.map(fn => { const x = rows[fn], pp = propById(x.f.property_id || uploadProp[fn]);
-      return `<div class="qth ${fn === qCur && !many ? "cur" : ""} ${qSel.has(fn) ? "sel" : ""} ${x.item.reading ? "reading" : !x.need.length ? "ready" : ""} ${x.draftAt ? "draft" : ""}" data-fn="${esc(fn)}" title="${esc(fn)}">
+      return `<div class="qth ${fn === qCur && !many ? "cur" : ""} ${qSel.has(fn) ? "sel" : ""} ${x.item.reading ? "reading" : !x.need.length ? "ready" : ""} ${x.draftAt ? "draft" : ""} ${x.status === "duplicate" ? "isdup" : ""}" data-fn="${esc(fn)}" title="${esc(fn)}">
         <input type="checkbox" class="qck" title="${esc(t("q_ck_h"))}" ${qSel.has(fn) ? "checked" : ""}><span class="qdr" title="${esc(t("q_draft_h"))}">✎</span><img loading="lazy" draggable="false" src="/preview/inbox/${encodeURIComponent(fn)}?w=150&m=${encodeURIComponent(x.item.modified)}">
-        <div class="qtx"><div class="ql">${x.item.reading ? t("reading_one") : x.f.family === "invoice" ? esc(t(x.f.kind === "income" ? "income" : "expense")) + (x.f.party_short ? " | " + esc(x.f.party_short) : "") : x.f.doc_type ? esc(propTypeName(x.f.doc_type)) : "?"}</div><div class="ql muted">${pp ? esc(pp.ref) : "&ndash;"}</div><div class="ql muted qfnm">${esc(fn)}</div></div></div>`; }).join("");
+        <div class="qtx"><div class="ql">${x.item.reading ? t("reading_one") : x.f.family === "invoice" ? esc(t(x.f.kind === "income" ? "income" : "expense")) + (x.f.party_short ? " | " + esc(x.f.party_short) : "") : x.f.doc_type ? esc(propTypeName(x.f.doc_type)) : "?"}</div><div class="ql ${x.status === "duplicate" ? "dupl" : "muted"}">${x.status === "duplicate" ? esc(t("q_dup_short")) : pp ? esc(pp.ref) : "&ndash;"}</div><div class="ql muted qfnm">${esc(fn)}</div></div></div>`; }).join("");
   const allTicked = files.length && files.every(fn => qSel.has(fn));
   $("queuePage").innerHTML = `
     <div class="qhead"><h1 class="ptitle" style="margin:0">${t("tab_queue")} <span class="muted">${files.length}</span></h1>
@@ -3359,11 +3371,14 @@ function renderQueue() {
     <div class="qmain ${qView === "list" ? "qlistmode" : ""}">
       ${qView === "list" ? `<div class="qlist"><div class="qlhead"><label class="check"><input type="checkbox" id="qAllCk" ${allTicked ? "checked" : ""}> ${t("select_all")}</label>
         <span class="muted small">${qSel.size > 1 ? t("q_n_sel").replace("{n}", qSel.size) : ""}</span></div><div class="qlitems" id="qStrip">${qItems}</div></div>` : ""}
-      <div class="qpv" id="qPv">${many ? `<div class="spvnone muted" style="margin:auto">${t("queue_many").replace("{n}", qSel.size)}</div>` : ""}</div>
+      <div class="qpv ${many ? "qbatch" : ""}" id="qPv">${many ? qBatchHTML(tg) : ""}</div>
       <div class="qform">
         ${many ? `<h2 style="margin:0">${t("queue_many_h").replace("{n}", qSel.size)}</h2>` : `<div class="muted small" style="display:flex;gap:8px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(qCur || "")}</span><span id="qSaved" style="color:#00B050">${r && r.draftAt ? esc(t("q_saved_at").replace("{t}", r.draftAt.slice(11))) : ""}</span></div>
           ${r && r.item.reading ? `<div class="notice">${t("reading_one")}</div>` : ""}${guess ? `<div class="muted small">${esc(guess)}</div>` : ""}
           ${r && r.status === "duplicate" ? `<div class="notice same">${t("already_filed")}</div>` : ""}${r && r.status === "error" ? `<div class="notice">${esc(r.msg || "")}</div>` : ""}
+            ${(() => { if (!r || r.item.reading || many) return ""; const g = qGroups(files).find(x => x.files.includes(qCur)); if (!g) return "";
+              return `<div class="notice same" style="margin:6px 0 4px"><b>${esc(t("q_same_here").replace("{n}", g.files.length - 1).replace("{p}", g.name))}</b>
+                <div class="actions" style="margin-top:8px"><button class="btn small" id="qgThis">${t("q_same_sel2").replace("{n}", g.files.length)}</button></div></div>`; })()}
             ${qHint && qHint.fn === qCur && qHint.files.length ? `<div class="notice same" style="margin:6px 0 4px"><b>${esc(t("q_hint").replace("{n}", qHint.files.length).replace("{p}", qHint.name || qHint.tax))}</b>
               <div class="actions" style="margin-top:8px;flex-wrap:wrap"><button class="btn small" id="qhApply">${t("q_hint_apply").replace("{n}", qHint.files.length)}</button>
               <button class="btn ghost small" id="qhSee">${t("q_hint_see")}</button><button class="btn link" id="qhNo">${t("q_hint_no")}</button></div></div>` : ""}
@@ -3488,7 +3503,9 @@ function renderQueue() {
   if ($("qhApply")) $("qhApply").onclick = () => qHintApply(false);
   if ($("qhSee")) $("qhSee").onclick = () => qHintApply(true);
   if ($("qhNo")) $("qhNo").onclick = () => { qHintNo.add(qHint.fn + "|" + (qHint.name || qHint.tax)); qHint = null; renderQueue(); };
-  document.querySelectorAll(".qgchip").forEach(b => b.onclick = () => { const g = qGroups(files).find(x => x.key === b.dataset.k); if (g) { qSel = new Set(g.files); renderQueue(); } });
+  document.querySelectorAll(".qgchip").forEach(b => b.onclick = () => { const g = qGroups(files).find(x => x.key === b.dataset.k); if (g) { qSel = new Set(g.files); qCur = g.files[0]; renderQueue(); } });
+  if ($("qgDups")) $("qgDups").onclick = async () => { qSel = new Set(); await discardRows(qDupFiles(files)); renderQueue(); };
+  if ($("qgThis")) $("qgThis").onclick = () => { const g = qGroups(files).find(x => x.files.includes(qCur)); if (g) { qSel = new Set(g.files); renderQueue(); } };
   if ($("qgReady")) $("qgReady").onclick = async () => { const rd = qReadyFiles(files);
     if (!rd.length || !await confirmBox(t("q_ready_q").replace("{n}", rd.length), t("q_ready_all").replace("{n}", rd.length))) return;
     qSel = new Set(); await fileRows(rd, false); renderQueue(); };
@@ -3504,11 +3521,15 @@ function renderQueue() {
   if ($("qViewBtn")) $("qViewBtn").onclick = () => { qView = qView === "list" ? "strip" : "list"; try { localStorage.setItem("pi_qview", qView); } catch (e) {} renderQueue(); };
   if ($("qAllCk")) $("qAllCk").onchange = e => { qSel = e.target.checked ? new Set(files) : new Set(); if (qSel.size === 1) qCur = [...qSel][0]; renderQueue(); };
   qLassoBind($("qStrip"));
+  qBatchBind();
   if ($("qfBack")) {
     const go = d => { const i = files.indexOf(qCur) + d; if (i >= 0 && i < files.length) { qCur = files[i]; renderQueue(); } };
     $("qfBack").onclick = () => qFocusSet(false); $("qfPrev").onclick = () => go(-1); $("qfNext").onclick = () => go(1);
   }
-  const cur = $("qStrip") && $("qStrip").querySelector(".qth.cur"); if (cur) cur.scrollIntoView({block: "nearest", inline: "nearest"});
+  if (keepL && $("qStrip")) { $("qStrip").scrollTop = keepL[0]; $("qStrip").scrollLeft = keepL[1]; }
+  if (qCur === qShownCur) { const fm = document.querySelector("#queuePage .qform"); if (fm) fm.scrollTop = keepF; }
+  else { const cur = $("qStrip") && $("qStrip").querySelector(".qth.cur"); if (cur) cur.scrollIntoView({block: "nearest", inline: "nearest"}); }
+  qShownCur = qCur;
 }
 /* Type the kind of document: matching kinds appear as you type (in any of the words of their name), arrows and Enter
    choose. A kind that does not exist yet can be saved for this business, and is then offered like the others. */
@@ -3558,21 +3579,89 @@ function typeSearch(inp, box, p, pick) {
   };
 }
 /* ---- the same supplier several times in Entrada: grouped at the top, ready ones filed in one go */
+/* several documents selected: all of them in one table in the middle, each with what is its own (number, date,
+   total, paid) to fill in place; what they share is set once in the form on the right */
+function qBatchHTML(tg) {
+  const inv = fn => rows[fn].f.family === "invoice" || INV_TYPES.includes(rows[fn].f.doc_type);
+  const ready = tg.filter(qReady).length;
+  return `<div class="qbhead"><b>${t("q_batch_title").replace("{n}", tg.length)}</b><span class="muted small">${t("q_batch_ready").replace("{r}", ready).replace("{n}", tg.length)}</span>
+      <span style="flex:1"></span><span class="muted small">${t("q_batch_help")}</span></div>
+    <div class="qbwrap"><table class="list qbt"><thead><tr><th></th><th>${t("inv_party")}</th><th>${t("inv_number")}</th><th>${t("col_date")}</th><th class="num">${t("inv_total")}</th><th>${t("paid")}</th><th></th><th></th></tr></thead><tbody>
+    ${tg.map(fn => { const x = rows[fn], f = x.f, isI = inv(fn);
+      return `<tr data-fn="${esc(fn)}" class="${qReady(fn) ? "ok" : ""}">
+        <td><img class="qbimg" loading="lazy" draggable="false" src="/preview/inbox/${encodeURIComponent(fn)}?w=150&m=${encodeURIComponent(x.item.modified)}" title="${esc(t("q_batch_peek"))}"></td>
+        <td class="wrap"><b>${esc(f.party_short || f.party_name || "")}</b>${f.party_tax ? `<div class="muted small">${esc(f.party_tax)}</div>` : ""}<div class="muted small">${esc(fn)}</div>
+          ${!isI ? `<div class="small">${esc(f.doc_type ? propTypeName(f.doc_type) : "?")}</div>` : ""}</td>
+        <td><input type="text" class="qbIn" data-k="number" value="${esc(f.number || "")}" ${isI ? "" : "disabled"}></td>
+        <td><input type="text" class="qbIn" data-k="doc_date" value="${esc(f.doc_date ? fmtD(f.doc_date) : "")}" placeholder="${esc(datePh())}" style="width:108px"></td>
+        <td class="num"><input type="text" class="qbIn" data-k="total" value="${esc(f.total ? String(f.total).replace(".", ",") : "")}" style="width:90px;text-align:right" ${isI ? "" : "disabled"}></td>
+        <td><input type="checkbox" class="qbIn" data-k="paid" ${f.paid === true || f.paid === "1" || f.paid === 1 ? "checked" : ""} ${isI ? "" : "disabled"}></td>
+        <td class="small qbst">${qBatchState(fn)}</td>
+        <td><button class="btn link qbOut" title="${esc(t("q_batch_out"))}">&times;</button></td></tr>`; }).join("")}
+    </tbody></table></div>`;
+}
+function qBatchState(fn) {
+  const x = rows[fn]; if (!x) return "";
+  return x.item.reading ? t("reading_one") : qReady(fn) ? `<span style="color:#00B050">${t("q_ready1")}</span>` : `<span style="color:var(--red)">${esc(needText(x))}</span>`;
+}
+function qBatchBind() {
+  const box = $("qPv"); if (!box || !box.classList.contains("qbatch")) return;
+  let dirty = false;
+  box.querySelectorAll("tr[data-fn]").forEach(tr => {
+    const fn = tr.dataset.fn, r = rows[fn]; if (!r) return;
+    tr.querySelectorAll(".qbIn").forEach(el => el.onchange = () => {
+      const k = el.dataset.k, f = r.f;
+      if (k === "paid") f.paid = el.checked;
+      else if (k === "doc_date") { const v = el.value.trim(); f.doc_date = v ? parseD(v) : ""; f.date_auto = false; autoExpiry(f); }
+      else f[k] = el.value.trim();
+      recheck(r); dirty = true;
+      tr.classList.toggle("ok", qReady(fn));
+      tr.querySelector(".qbst").innerHTML = qBatchState(fn);
+      draftSoon();
+    });
+    tr.querySelector(".qbimg").onclick = () => qPeek(fn);
+    tr.querySelector(".qbOut").onclick = () => { qSel.delete(fn); if (qSel.size === 1) qCur = [...qSel][0]; renderQueue(); };
+  });
+  // the counts and the buttons follow once the typing in the table is over
+  // (a moment later, so a click that made the field lose focus still reaches its button or preview)
+  box.addEventListener("focusout", e => { if (dirty && !box.contains(e.relatedTarget)) { dirty = false;
+    setTimeout(() => { if (curView === "queue" && !box.contains(document.activeElement)) renderQueue(); }, 300); } });
+}
+function qPeek(fn) {
+  const x = rows[fn]; if (!x) return;
+  modal(`<h2 style="margin-bottom:6px">${esc(x.f.party_short || fn)}</h2><div class="muted small" style="margin-bottom:8px">${esc(fn)}</div>
+    <div class="qpv" id="qPeekPv" style="height:70vh;min-height:300px"></div>
+    <div class="actions"><button class="btn ghost" onclick="closeModal()">${t("close")}</button></div>`, "wide");
+  showPages($("qPeekPv"), "file=" + encodeURIComponent(fn), "/preview/inbox/" + encodeURIComponent(fn) + "?m=" + encodeURIComponent(x.item.modified));
+}
 function qReady(fn) { const x = rows[fn]; return x && !x.item.reading && !x.need.filter(n => n !== "dup").length && x.status !== "duplicate" && x.status !== "error"; }
 function qReadyFiles(files) { return files.filter(qReady); }
+/* the same supplier, client or person: by the NIF read (any kind of document), or else by the supplier's name.
+   The company's own NIF is not a group: it is on every document. */
+function qGroupKey(f) {
+  const own = new Set((S.companies || []).map(c => (c.tax_id || "").replace(/\D/g, "")).filter(Boolean));
+  const tax = (f.party_tax || "").replace(/\D/g, "");
+  if (tax.length >= 9 && !own.has(tax.slice(-9))) return "T" + tax.slice(-9);
+  const nm = (f.party_short || f.party_name || "").trim().toLowerCase();
+  return nm.length >= 3 ? "N" + nm : "";
+}
 function qGroups(files) {
   const g = {};
-  files.forEach(fn => { const x = rows[fn]; if (!x || x.item.reading) return; const k = partyKey(x.f); if (!k) return;
-    (g[k] = g[k] || {key: k, name: x.f.party_short || x.f.party_name || x.f.party_tax, files: []}).files.push(fn); });
-  return Object.values(g).filter(x => x.files.length >= 2).sort((a, b) => b.files.length - a.files.length);
+  files.forEach(fn => { const x = rows[fn]; if (!x || x.item.reading || x.status === "duplicate") return; const k = qGroupKey(x.f); if (!k) return;
+    const o = (g[k] = g[k] || {key: k, name: "", files: []}); o.files.push(fn);
+    if (!o.name) o.name = (x.f.party_short || x.f.party_name || "").trim(); });
+  return Object.values(g).filter(x => x.files.length >= 2).map(x => Object.assign(x, {name: x.name || (x.key[0] === "T" ? "NIF " + x.key.slice(1) : x.key.slice(1))}))
+    .sort((a, b) => b.files.length - a.files.length);
 }
+function qDupFiles(files) { return files.filter(fn => rows[fn] && rows[fn].status === "duplicate"); }
 function qGroupsHTML(files) {
-  const gs = qGroups(files), rd = qReadyFiles(files);
-  if (!gs.length && rd.length < 2) return "";
+  const gs = qGroups(files), rd = qReadyFiles(files), dp = qDupFiles(files);
+  if (!gs.length && rd.length < 2 && !dp.length) return "";
   return `<div class="qgroups">${gs.length ? `<span class="muted small">${t("q_groups")}</span>` : ""}
     ${gs.slice(0, 12).map(g => { const n = g.files.filter(qReady).length;
       return `<button class="qgchip ${g.files.every(fn => qSel.has(fn)) ? "on" : ""}" data-k="${esc(g.key)}" title="${esc(t("q_group_h"))}"><b>${esc(g.name || "?")}</b> ${g.files.length}${n ? ` <span class="ok">· ${t("q_n_ready").replace("{n}", n)}</span>` : ""}</button>`; }).join("")}
-    <span style="flex:1"></span>${rd.length ? `<button class="btn small" id="qgReady">${t("q_ready_all").replace("{n}", rd.length)}</button>` : ""}</div>`;
+    <span style="flex:1"></span>${dp.length ? `<button class="btn ghost small" id="qgDups" style="border-color:var(--red)">${t("q_dup_all").replace("{n}", dp.length)}</button>` : ""}
+    ${rd.length ? `<button class="btn small" id="qgReady">${t("q_ready_all").replace("{n}", rd.length)}</button>` : ""}</div>`;
 }
 /* typing a supplier: the program looks for its name or NIF in the text of the other files and offers to give it to them */
 let qHint = null; const qHintNo = new Set();
@@ -4838,19 +4927,32 @@ function reqResult(r) {
       <button class="btn ghost" onclick="closeModal(); IV.only = true; renderInvoices()">${t("inv_show_picked")}</button>
       <span style="flex:1"></span><button class="btn link" style="color:var(--red)" onclick="reqClose()">${t("req_close")}</button></div>`, "wide");
   if ($("rqRe")) $("rqRe").onclick = async () => {
-    const cols = {}; document.querySelectorAll(".rqCol").forEach(sel => cols[sel.dataset.k] = +sel.value);
-    try { await api("/api/invoices/picked", {remove: r.found.map(f => f.doc.id)}); const x = await api("/api/invoices/request", {token: r.token, cols}); IV.req = x; reqResult(x); renderInvoices(); }
+    let cols = {}; document.querySelectorAll(".rqCol").forEach(sel => cols[sel.dataset.k] = +sel.value);
+    if (![...document.querySelectorAll(".rqCol")].some(sel => sel.dataset.ch)) cols = {};
+    const sheets = [...document.querySelectorAll(".rqSh")].filter(c => c.checked).map(c => c.value);
+    try { await api("/api/invoices/picked", {remove: r.found.map(f => f.doc.id)}); const x = await api("/api/invoices/request", {token: r.token, cols, sheets}); IV.req = x; reqResult(x); renderInvoices(); }
     catch (e) { $("rqReErr").textContent = t(e.message); }
+  };
+  document.querySelectorAll(".rqCol").forEach(sel => sel.addEventListener("change", () => { sel.dataset.ch = "1"; }));
+  if ($("rqShGo")) $("rqShGo").onclick = async () => {
+    const sheets = [...document.querySelectorAll(".rqSh")].filter(c => c.checked).map(c => c.value);
+    if (!sheets.length) return;
+    try { await api("/api/invoices/picked", {remove: r.found.map(f => f.doc.id)}); const x = await api("/api/invoices/request", {token: r.token, sheets}); IV.req = x; reqResult(x); renderInvoices(); }
+    catch (e) { toast(t(e.message), true); }
   };
   if ($("rqCopy")) $("rqCopy").onclick = () => { navigator.clipboard.writeText(r.missing.map(m => reqLine(m.item)).join("\n")).then(() => toast(t("copied"))).catch(() => {}); };
 }
 /* which column of the list was read as what: shown so a wrong guess is seen at once, and can be changed */
 function reqColsHTML(r) {
-  if (!r.width || r.width < 2) return "";
+  const sh = r.sheets || [];
+  const tabs = sh.length > 1 ? `<div class="rqtabs small"><b>${t("req_tabs")}</b> ${sh.map((x, i) => `<label class="check" style="display:inline-flex;margin:0 10px 0 0">
+      <input type="checkbox" class="rqSh" value="${esc(x.name)}" ${x.used ? "checked" : ""}> ${esc(x.name)} <span class="muted">(${x.count})</span></label>`).join("")}
+      <button class="btn link" id="rqShGo">${t("req_tabs_read")}</button></div>` : "";
+  if (!r.width || r.width < 2) return tabs;
   const K = [["date", t("col_date")], ["nif", "NIF"], ["number", t("inv_number")], ["atcud", "ATCUD"], ["name", t("inv_party")], ["amount", t("inv_total")]];
   const L_ = i => { let s = "", n = i + 1; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
   const head = i => L_(i) + (r.header[i] && r.header[i] !== L_(i) ? ": " + r.header[i] : (r.sample[0] && r.sample[0][i] ? ": " + r.sample[0][i] : ""));
-  return `<details class="rqcols" ${(r.colmap || {}).number == null && (r.colmap || {}).atcud == null ? "open" : ""}><summary>${t("req_cols")}: ${K.filter(([k]) => (r.colmap || {})[k] != null).map(([k, l]) => `<b>${esc(l)}</b> ${L_(r.colmap[k])}`).join(", ") || "-"}</summary>
+  return tabs + `<details class="rqcols" ${(r.colmap || {}).number == null && (r.colmap || {}).atcud == null ? "open" : ""}><summary>${t("req_cols")}: ${K.filter(([k]) => (r.colmap || {})[k] != null).map(([k, l]) => `<b>${esc(l)}</b> ${L_(r.colmap[k])}`).join(", ") || "-"}</summary>
     <p class="muted small">${t("req_cols_help")}</p>
     <div class="grid3">${K.map(([k, l]) => `<div><label>${esc(l)}</label><select class="rqCol" data-k="${k}"><option value="-1">${t("req_col_none")}</option>
       ${Array.from({length: r.width}, (_, i) => `<option value="${i}" ${(r.colmap || {})[k] === i ? "selected" : ""}>${esc(head(i).slice(0, 40))}</option>`).join("")}</select></div>`).join("")}</div>

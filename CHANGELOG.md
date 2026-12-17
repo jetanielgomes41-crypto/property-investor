@@ -4,6 +4,17 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.5.6
+Main: Entrada list no longer jumps, groups by supplier or person work on real files, already filed documents shown and discarded in one go, accountant's Excel with several tabs
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Fixed: ticking a document in the Entrada list made the list jump to another place. The list and the form now stay where they were
+- Fixed: the "same supplier" groups only worked on documents already marked as invoices, so on real files they almost never showed. Groups now use the NIF read on any document (invoices, IDs, contracts) or else the supplier's name, so the same supplier or the same person shows as one group ("GALP ENERGIA 6 · 6 prontas", "NIF 123456789 2"). The company's own NIF is never a group
+- Entrada: a document from a group shows a box "aparece em mais N documentos" with a button to select them all and handle them together
+- Entrada: documents already in the archive are marked "Já arquivado" in red in the list, and "Descartar os N já arquivados" discards them all at once (with undo)
+- Entrada: several documents selected (a group, ticks or a box drawn with the mouse) now show together in the middle in one table: each one's supplier, number, date, total and paid can be changed right there, with "Pronto" or what is missing on each row. Click a small preview to see it large; the × takes one out of the group. What they share (expense or income, supplier, NIF, category, date, process, Pago) is set once in the form on the right
+- Fixed: after typing in a field, a click on a button or preview right next to it could be lost
+- Accountant's list: an Excel with several tabs is read whole. Every tab that is a list of invoices (its header names the number, ATCUD or NIF) is read; a summary or notes tab is left out. The result shows the tabs read and skipped, and you can tick which ones to read. The coloured reply marks each row on its own tab
+
 ## V1.5.5
 Main: Accountant's list reads the ATCUD and invoice number, Entrada keeps what you type, full screen, archive folder button
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
