@@ -194,6 +194,80 @@ def removed_dir(s=None):
 _draft_lock = threading.Lock()
 
 
+# ---- Entrada files already filed whose original could not be deleted (Windows keeps a file that is open in another
+# program, or held by OneDrive or the antivirus for a moment). They are hidden from Entrada and deleted once free.
+_pend_lock = threading.Lock()
+
+
+def remove_retry(path, tries=6, wait=0.25):
+    import time as _t
+    for i in range(tries):
+        try:
+            if os.path.exists(path):
+                make_writable(path)
+                os.remove(path)
+            return True
+        except OSError:
+            _t.sleep(wait)
+    return not os.path.exists(path)
+
+
+def _pend_path():
+    return os.path.join(library(), "_archive", "pending_delete.json")
+
+
+def pending_delete_add(path):
+    with _pend_lock:
+        d = _pend_load()
+        try:
+            st = os.stat(path)
+            d[os.path.basename(path)] = {"size": st.st_size, "mtime": int(st.st_mtime)}
+        except OSError:
+            return
+        _pend_save(d)
+
+
+def _pend_load():
+    try:
+        with open(_pend_path(), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _pend_save(d):
+    p = _pend_path()
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(d, fh)
+    os.replace(p + ".tmp", p)
+
+
+def pending_delete_sweep():
+    """Tries again to delete the filed originals still in Entrada; returns the names still waiting (hidden from Entrada).
+    A file put back with other content (another size or date) is not touched: it is a new document."""
+    with _pend_lock:
+        d = _pend_load()
+        if not d:
+            return set()
+        inbox = inbox_dir()
+        left = {}
+        for name, meta in d.items():
+            p = os.path.join(inbox, name)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            if st.st_size != meta.get("size") or int(st.st_mtime) != meta.get("mtime"):
+                continue
+            if not remove_retry(p, tries=1):
+                left[name] = meta
+        if left != d:
+            _pend_save(left)
+        return set(left)
+
+
 def drafts_path(s=None):
     return os.path.join(library(s), "_archive", "inbox_drafts.json")
 
@@ -1137,11 +1211,10 @@ def file_document(src_path, f, force=False):
             con.close()
             if tmp_pdf and os.path.exists(tmp_pdf):
                 os.remove(tmp_pdf)
-        try:
-            os.remove(src_path)
-        except OSError:
-            pass
-        return {"id": doc_id, "rel_path": rel, "rel_path2": rel2}
+        gone = remove_retry(src_path)
+        if not gone:                       # open in another program (or synced): hidden now, deleted once it is free
+            pending_delete_add(src_path)
+        return {"id": doc_id, "rel_path": rel, "rel_path2": rel2, "pending_delete": not gone}
 
 
 def doc_abs(s, d, which=1):

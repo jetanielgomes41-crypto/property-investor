@@ -2001,3 +2001,7 @@ Object.assign(T.en, {q_batch_title: "{n} documents together", q_batch_ready: "{r
   q_batch_peek: "Click to see the document large", q_batch_out: "Take out of this group", q_ready1: "Ready"});
 Object.assign(T.pt, {q_many_help: "O que escrever aqui vale para todas as selecionadas. Um campo vazio não muda nada. O número, a data, o total e o pago de cada uma mudam-se na tabela ao lado."});
 Object.assign(T.en, {q_many_help: "What you type here goes to all the selected ones. An empty field changes nothing. Each one's number, date, total and paid are changed in the table beside it."});
+Object.assign(T.pt, {cat_type_ph: "Escreva ou escolha", q_many_help2: "O que escrever aqui vale para todos os selecionados. Um campo vazio não muda nada."});
+Object.assign(T.en, {cat_type_ph: "Type or choose", q_many_help2: "What you type here goes to all the selected ones. An empty field changes nothing."});
+Object.assign(T.pt, {q_batch_help2: "Aqui as datas de cada um. À direita o que é comum a todos (processo, tipo, entregue por)."});
+Object.assign(T.en, {q_batch_help2: "Here each one's dates. On the right what they all share (process, type, delivered by)."});

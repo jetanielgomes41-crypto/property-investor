@@ -1925,8 +1925,19 @@ function docTypeOptions(sel) {
 function numberLabel(dt) {
   return ["invoice", "invoice_receipt", "simplified", "credit_note", "debit_note", "sale_slip", undefined, ""].includes(dt) ? t("number") : t("number_doc");
 }
-function categoryList() {
+function catOf(f) { if (f.category) return f.category; const N = (S.exp_cat_names || {})[L] || (S.exp_cat_names || {}).en || {}; return f.exp_cat && f.exp_cat !== "other" ? (N[f.exp_cat] || "") : ""; }
+/* the category is free text; when it is one of the expense types of a process, that type is set too, otherwise the
+   program works the type out from the words when filing */
+function setCat(f, v) {
+  v = (v || "").trim(); f.category = v;
+  const N = (S.exp_cat_names || {})[L] || (S.exp_cat_names || {}).en || {};
+  const k = Object.keys(N).find(k => plainTxt(N[k]) === plainTxt(v));
+  f.exp_cat = k || "";
+  draftSoon();
+}
+function categoryList(withTypes) {
   const all = catCache.slice();
+  if (withTypes) Object.values((S.exp_cat_names || {})[L] || (S.exp_cat_names || {}).en || {}).forEach(c => { if (c && !all.includes(c)) all.push(c); });
   (S.categories || []).forEach(c => { if (!all.includes(c)) all.push(c); });
   const pre = t("cat_presets");
   if (Array.isArray(pre)) pre.forEach(c => { if (!all.includes(c)) all.push(c); });
@@ -3395,8 +3406,9 @@ function renderQueue() {
           <div class="grid2" style="margin-top:10px">
             <div><label>${t("exp_supplier")}</label><input type="text" id="qmSup" list="partyNames" autocomplete="off" value="${esc(sameF("party_short") ?? "")}" placeholder="${esc(sameF("party_short") === null ? t("q_various") : "")}"></div>
             <div><label>NIF</label><input type="text" id="qmTax" list="partyTaxes" autocomplete="off" value="${esc(sameF("party_tax") ?? "")}" placeholder="${esc(sameF("party_tax") === null ? t("q_various") : "")}"></div>
-            <div><label>${t("category")}</label><input type="text" id="qmCat" list="qmCats" value="${esc(sameF("category") ?? "")}" placeholder="${esc(sameF("category") === null ? t("q_various") : "")}"><datalist id="qmCats">${categoryList()}</datalist></div>
+            <div><label>${t("category")}</label><input type="text" id="qmCat" list="qmCats" autocomplete="off" value="${esc(sameF("category") ?? "")}" placeholder="${esc(sameF("category") === null ? t("q_various") : t("cat_type_ph"))}"><datalist id="qmCats">${categoryList(true)}</datalist></div>
             <div><label>${t("col_date")}</label><input type="text" id="qmDate" value="${esc(sameF("doc_date") ? fmtD(sameF("doc_date")) : "")}" placeholder="${esc(sameF("doc_date") === null ? t("q_various") : datePh())}"></div></div>
+          <div><label>${t("note")}</label><input type="text" id="qmNote" value="${esc(sameF("note") ?? "")}" placeholder="${esc(sameF("note") === null ? t("q_various") : "")}"></div>
           <label class="check" style="margin-top:6px"><input type="checkbox" id="qmPaid" ${sameF("paid") === "true" || sameF("paid") === "1" ? "checked" : ""}> ${t("paid")}</label>
           <div class="muted small">${t("q_many_help")}</div>` : ""}
         ${manyInv ? "" : isInv && !many ? `<div class="qtypes">${INV_TYPES.map(k => `<button class="${dtInv === k ? "on" : ""}" data-k="${k}">${esc(t(famInv ? (k === "despesa" ? "expense" : "income") : "") || propTypeName(k))}</button>`).join("")}<button data-k="">${t("inv_not_invoice")}</button></div>` : `
@@ -3410,15 +3422,21 @@ function renderQueue() {
             <div><label>NIF</label><input type="text" id="qTax" list="partyTaxes" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
             <div><label>${t("inv_number")}</label><input type="text" id="qNum" value="${esc(f.number || "")}"></div>
             <div><label>${t("col_date")}</label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
-            ${famInv ? `<div><label>${t("category")}</label><input type="text" id="qCat2" list="qCats" value="${esc(f.category || "")}"><datalist id="qCats">${categoryList()}</datalist></div>` : ""}
-            ${dt === "despesa" ? `<div><label>${t("exp_cat")}</label><select id="qCat">${(S.exp_cats || []).map(k => `<option value="${k}" ${f.exp_cat === k ? "selected" : ""}>${esc(cats[k] || k)}</option>`).join("")}</select></div>` : "<div></div>"}
+            <div><label>${t("category")}</label><input type="text" id="qCat2" list="qCats" autocomplete="off" value="${esc(catOf(f))}" placeholder="${esc(t("cat_type_ph"))}"><datalist id="qCats">${categoryList(true)}</datalist></div>
+            <div><label>${t("note")}</label><input type="text" id="qNote" value="${esc(f.note || "")}"></div>
             <div><label>${t("inv_total")} (€)</label><input type="text" id="qAmt" value="${esc(f.total || "")}"></div>
             <div><label>${t("inv_vat")} (€)</label><input type="text" id="qVat" value="${esc(f.vat || "")}"></div></div>
+            <label class="check" style="margin-top:6px"><input type="checkbox" id="qPaid" ${f.paid === true || f.paid === 1 || f.paid === "1" ? "checked" : ""}> ${t("paid")}</label>
             ${f.source === "at_qr" ? `<div class="muted small">${t("inv_from_qr")}</div>` : ""}
             ${grp.length ? `<div class="notice same" style="margin-top:10px"><b>${esc(t("same_party").replace("{n}", grp.length).replace("{p}", f.party_short || f.party_tax))}</b>
               <div class="actions" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost small" id="qgCopy">${t("same_copy")}</button>
               <button class="btn ghost small" id="qgSel">${t("q_same_sel")}</button>
               <button class="btn small" id="qgFile">${t("same_file").replace("{n}", grp.length + 1)}</button></div></div>` : ""}` : ""}
+        ${many && !manyInv ? `<div class="grid2" style="margin-top:10px">
+          <div><label>${t("issue_date")}</label><input type="text" id="qmIss" placeholder="${esc(sameF("doc_date") === null ? t("q_various") : datePh())}" value="${esc(sameF("doc_date") ? fmtD(sameF("doc_date")) : "")}"></div>
+          <div><label>${t("valid_until")}</label><input type="text" id="qmExp" placeholder="${esc(sameF("expires") === null ? t("q_various") : datePh())}" value="${esc(sameF("expires") ? fmtD(sameF("expires")) : "")}"></div>
+          <div><label>${t("prov_label")}</label><select id="qmProv">${sameF("provider") === null ? `<option value="">${t("q_various")}</option>` : ""}${provOptions(sameF("provider") || "")}</select></div><div></div></div>
+          <div class="muted small">${t("q_many_help2")}</div>` : ""}
         ${!many && r && !r.item.reading && !isInv ? `<div class="grid2" style="margin-top:10px">
           <div><label>${t("issue_date")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
           <div><label>${t("valid_until")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qExp" placeholder="${datePh()}" value="${esc(fmtD(f.expires || ""))}"></div>
@@ -3458,7 +3476,9 @@ function renderQueue() {
       readyTick(r); renderQueue(); return;
     }
     tg.forEach(fn => setDocType(fn, b.dataset.k)); renderQueue(); });
-  bindF0("qCat2", e => { f.category = e.target.value; });
+  bindF0("qCat2", e => { setCat(f, e.target.value); });
+  bindF0("qNote", e => { f.note = e.target.value.trim(); });
+  if ($("qPaid")) $("qPaid").onchange = e => { f.paid = e.target.checked; draftSoon(); };
   // the form for several invoices: what is typed goes to all of them; an empty field changes nothing
   $("queuePage").querySelectorAll("[data-mk]").forEach(b => b.onclick = () => {
     undoRows(t("bulk_type"), tg);
@@ -3468,7 +3488,11 @@ function renderQueue() {
     tg.forEach(fn => { fnSet(rows[fn].f, v); recheck(rows[fn]); readyTick(rows[fn]); }); renderQueue(); };
   bindF0("qmSup", mAll((o, v) => { o.party_short = o.party_name = v; o.guessed = false; partyFromName(o, v); }));
   bindF0("qmTax", mAll((o, v) => { o.party_tax = v; o.tax_valid = undefined; autofillParty(o, "tax", v); }));
-  bindF0("qmCat", mAll((o, v) => { o.category = v; }));
+  bindF0("qmCat", mAll((o, v) => { setCat(o, v); }));
+  bindF0("qmNote", mAll((o, v) => { o.note = v; }));
+  bindF0("qmIss", mAll((o, v) => { const d = parseD(v); if (d) { o.doc_date = d; o.date_auto = false; autoExpiry(o); } }));
+  bindF0("qmExp", mAll((o, v) => { const d = parseD(v); if (d) { o.expires = d; o.expires_auto = false; } }));
+  bindF0("qmProv", mAll((o, v) => { o.provider = v; }));
   bindF0("qmDate", mAll((o, v) => { const d = parseD(v); if (d) { o.doc_date = d; o.date_auto = false; } }));
   bindF0("qmPaid", e => { undoRows(t("bulk_type"), tg); tg.forEach(fn => { rows[fn].f.paid = e.target.checked; }); renderQueue(); });
   if ($("qgCopy")) $("qgCopy").onclick = () => {
@@ -3583,21 +3607,28 @@ function typeSearch(inp, box, p, pick) {
    total, paid) to fill in place; what they share is set once in the form on the right */
 function qBatchHTML(tg) {
   const inv = fn => rows[fn].f.family === "invoice" || INV_TYPES.includes(rows[fn].f.doc_type);
-  const ready = tg.filter(qReady).length;
-  return `<div class="qbhead"><b>${t("q_batch_title").replace("{n}", tg.length)}</b><span class="muted small">${t("q_batch_ready").replace("{r}", ready).replace("{n}", tg.length)}</span>
-      <span style="flex:1"></span><span class="muted small">${t("q_batch_help")}</span></div>
-    <div class="qbwrap"><table class="list qbt"><thead><tr><th></th><th>${t("inv_party")}</th><th>${t("inv_number")}</th><th>${t("col_date")}</th><th class="num">${t("inv_total")}</th><th>${t("paid")}</th><th></th><th></th></tr></thead><tbody>
+  const ready = tg.filter(qReady).length, anyInv = tg.some(inv);
+  const head = `<div class="qbhead"><b>${t("q_batch_title").replace("{n}", tg.length)}</b><span class="muted small">${t("q_batch_ready").replace("{r}", ready).replace("{n}", tg.length)}</span>
+      <span style="flex:1"></span><span class="muted small">${t(anyInv ? "q_batch_help" : "q_batch_help2")}</span></div>`;
+  const img = (fn, x) => `<td><img class="qbimg" loading="lazy" draggable="false" src="/preview/inbox/${encodeURIComponent(fn)}?w=150&m=${encodeURIComponent(x.item.modified)}" title="${esc(t("q_batch_peek"))}"></td>`;
+  const tail = fn => `<td class="small qbst">${qBatchState(fn)}</td><td><button class="btn link qbOut" title="${esc(t("q_batch_out"))}">&times;</button></td>`;
+  if (!anyInv) return head + `<div class="qbwrap"><table class="list qbt"><thead><tr><th></th><th>${t("queue_what")}</th><th>${t("issue_date")}</th><th>${t("valid_until")}</th><th></th><th></th></tr></thead><tbody>
+    ${tg.map(fn => { const x = rows[fn], f = x.f;
+      return `<tr data-fn="${esc(fn)}" class="${qReady(fn) ? "ok" : ""}">${img(fn, x)}
+        <td class="wrap"><b>${esc(f.doc_type ? propTypeName(f.doc_type) : "?")}</b><div class="muted small">${esc(fn)}</div></td>
+        <td><input type="text" class="qbIn" data-k="doc_date" value="${esc(f.doc_date ? fmtD(f.doc_date) : "")}" placeholder="${esc(datePh())}" style="width:108px"></td>
+        <td><input type="text" class="qbIn" data-k="expires" value="${esc(f.expires ? fmtD(f.expires) : "")}" placeholder="${esc(datePh())}" style="width:108px"></td>${tail(fn)}</tr>`; }).join("")}
+    </tbody></table></div>`;
+  return head + `<div class="qbwrap"><table class="list qbt"><thead><tr><th></th><th>${t("inv_party")}</th><th>${t("inv_number")}</th><th>${t("col_date")}</th><th class="num">${t("inv_total")}</th><th class="num">${t("inv_vat")}</th><th>${t("paid")}</th><th></th><th></th></tr></thead><tbody>
     ${tg.map(fn => { const x = rows[fn], f = x.f, isI = inv(fn);
-      return `<tr data-fn="${esc(fn)}" class="${qReady(fn) ? "ok" : ""}">
-        <td><img class="qbimg" loading="lazy" draggable="false" src="/preview/inbox/${encodeURIComponent(fn)}?w=150&m=${encodeURIComponent(x.item.modified)}" title="${esc(t("q_batch_peek"))}"></td>
+      return `<tr data-fn="${esc(fn)}" class="${qReady(fn) ? "ok" : ""}">${img(fn, x)}
         <td class="wrap"><b>${esc(f.party_short || f.party_name || "")}</b>${f.party_tax ? `<div class="muted small">${esc(f.party_tax)}</div>` : ""}<div class="muted small">${esc(fn)}</div>
           ${!isI ? `<div class="small">${esc(f.doc_type ? propTypeName(f.doc_type) : "?")}</div>` : ""}</td>
         <td><input type="text" class="qbIn" data-k="number" value="${esc(f.number || "")}" ${isI ? "" : "disabled"}></td>
         <td><input type="text" class="qbIn" data-k="doc_date" value="${esc(f.doc_date ? fmtD(f.doc_date) : "")}" placeholder="${esc(datePh())}" style="width:108px"></td>
         <td class="num"><input type="text" class="qbIn" data-k="total" value="${esc(f.total ? String(f.total).replace(".", ",") : "")}" style="width:90px;text-align:right" ${isI ? "" : "disabled"}></td>
-        <td><input type="checkbox" class="qbIn" data-k="paid" ${f.paid === true || f.paid === "1" || f.paid === 1 ? "checked" : ""} ${isI ? "" : "disabled"}></td>
-        <td class="small qbst">${qBatchState(fn)}</td>
-        <td><button class="btn link qbOut" title="${esc(t("q_batch_out"))}">&times;</button></td></tr>`; }).join("")}
+        <td class="num"><input type="text" class="qbIn" data-k="vat" value="${esc(f.vat ? String(f.vat).replace(".", ",") : "")}" style="width:72px;text-align:right" ${isI ? "" : "disabled"}></td>
+        <td><input type="checkbox" class="qbIn" data-k="paid" ${f.paid === true || f.paid === "1" || f.paid === 1 ? "checked" : ""} ${isI ? "" : "disabled"}></td>${tail(fn)}</tr>`; }).join("")}
     </tbody></table></div>`;
 }
 function qBatchState(fn) {
@@ -3613,6 +3644,7 @@ function qBatchBind() {
       const k = el.dataset.k, f = r.f;
       if (k === "paid") f.paid = el.checked;
       else if (k === "doc_date") { const v = el.value.trim(); f.doc_date = v ? parseD(v) : ""; f.date_auto = false; autoExpiry(f); }
+      else if (k === "expires") { const v = el.value.trim(); f.expires = v ? parseD(v) : ""; f.expires_auto = false; }
       else f[k] = el.value.trim();
       recheck(r); dirty = true;
       tr.classList.toggle("ok", qReady(fn));
@@ -3632,7 +3664,8 @@ function qPeek(fn) {
   modal(`<h2 style="margin-bottom:6px">${esc(x.f.party_short || fn)}</h2><div class="muted small" style="margin-bottom:8px">${esc(fn)}</div>
     <div class="qpv" id="qPeekPv" style="height:70vh;min-height:300px"></div>
     <div class="actions"><button class="btn ghost" onclick="closeModal()">${t("close")}</button></div>`, "wide");
-  showPages($("qPeekPv"), "file=" + encodeURIComponent(fn), "/preview/inbox/" + encodeURIComponent(fn) + "?m=" + encodeURIComponent(x.item.modified));
+  showPages($("qPeekPv"), "file=" + encodeURIComponent(fn), "/preview/inbox/" + encodeURIComponent(fn) + "?m=" + encodeURIComponent(x.item.modified))
+    .then(() => qZoomBind($("qPeekPv")));
 }
 function qReady(fn) { const x = rows[fn]; return x && !x.item.reading && !x.need.filter(n => n !== "dup").length && x.status !== "duplicate" && x.status !== "error"; }
 function qReadyFiles(files) { return files.filter(qReady); }
@@ -3703,28 +3736,39 @@ async function qFileNow() {
 /* Zoom in the large preview of Entrada: double click zooms in where you click (again: back to the whole page),
    Ctrl + wheel or a pinch zooms step by step, drag moves the page, the buttons at the top do the same. */
 let qz = 1;
-function qZoom(z, cx, cy) {
-  const box = $("qPv"), sc = box && box.querySelector(".pages"); if (!sc) return;
-  z = Math.max(1, Math.min(6, z));
+/* zoom of a page preview (Entrada, full screen, the large view of a batch): any box holding .pages. Past 1.4x the
+   pages are swapped for sharp ones, so a zoomed invoice stays readable up to 8x. */
+function qZoom(z, cx, cy, box) {
+  box = box || $("qPv"); const sc = box && box.querySelector(".pages"); if (!sc) return;
+  const cur = +(box.dataset.z || 1);
+  z = Math.max(1, Math.min(8, z));
   const base = Math.max(200, box.clientHeight - 24);
   const r = sc.getBoundingClientRect(), x = cx === undefined ? r.width / 2 : cx - r.left, y = cy === undefined ? r.height / 2 : cy - r.top;
-  const px = (sc.scrollLeft + x) / qz, py = (sc.scrollTop + y) / qz;
-  sc.querySelectorAll("img").forEach(im => { if (z === 1) { im.style.height = ""; im.style.maxHeight = ""; im.style.maxWidth = ""; }
-    else { im.style.maxHeight = "none"; im.style.maxWidth = "none"; im.style.height = Math.round(base * z) + "px"; } });
+  const px = (sc.scrollLeft + x) / cur, py = (sc.scrollTop + y) / cur;
+  sc.querySelectorAll("img").forEach(im => {
+    if (z === 1) { im.style.height = ""; im.style.maxHeight = ""; im.style.maxWidth = ""; }
+    else { im.style.maxHeight = "none"; im.style.maxWidth = "none"; im.style.height = Math.round(base * z) + "px"; }
+    if (z > 1.4 && !im.dataset.hd && im.dataset.src) { im.dataset.hd = "1"; im.src = im.dataset.src + "&hd=1"; }
+  });
   sc.style.alignItems = z === 1 ? "" : "safe center";
-  qz = z;
+  box.dataset.z = z; if (box.id === "qPv") qz = z;
   sc.scrollLeft = px * z - x; sc.scrollTop = py * z - y;
   box.classList.toggle("zoomed", z > 1);
-  if ($("qzPct")) $("qzPct").textContent = Math.round(z * 100) + "%";
+  const pct = box.querySelector(".qzpct"); if (pct) pct.textContent = Math.round(z * 100) + "%";
 }
-function qZoomBind() {
-  const box = $("qPv"); if (!box) return;
-  if (!$("qzBar")) box.insertAdjacentHTML("beforeend", `<div class="qzbar" id="qzBar"><button title="-" onclick="event.stopPropagation(); qZoom(qz / 1.25)">&minus;</button>
-    <span id="qzPct">100%</span><button title="+" onclick="event.stopPropagation(); qZoom(qz * 1.25)">+</button><button onclick="event.stopPropagation(); qZoom(1)">${t("zoom_fit")}</button></div>`);
-  box.ondblclick = e => { if (e.target.closest(".qzbar")) return; qZoom(qz > 1 ? 1 : 2.2, e.clientX, e.clientY); };
-  box.onwheel = e => { if (!e.ctrlKey) return; e.preventDefault(); qZoom(qz * Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * (Math.abs(e.deltaY) >= 50 ? 0.002 : 0.01)), e.clientX, e.clientY); };
+function qZoomBind(box) {
+  box = box || $("qPv"); if (!box) return;
+  box.dataset.z = 1;
+  if (!box.querySelector(".qzbar")) box.insertAdjacentHTML("beforeend", `<div class="qzbar"><button title="-" class="qzm">&minus;</button>
+    <span class="qzpct">100%</span><button title="+" class="qzp">+</button><button class="qzf">${t("zoom_fit")}</button></div>`);
+  const z = () => +(box.dataset.z || 1);
+  box.querySelector(".qzm").onclick = e => { e.stopPropagation(); qZoom(z() / 1.25, undefined, undefined, box); };
+  box.querySelector(".qzp").onclick = e => { e.stopPropagation(); qZoom(z() * 1.25, undefined, undefined, box); };
+  box.querySelector(".qzf").onclick = e => { e.stopPropagation(); qZoom(1, undefined, undefined, box); };
+  box.ondblclick = e => { if (e.target.closest(".qzbar")) return; qZoom(z() > 1 ? 1 : 2.5, e.clientX, e.clientY, box); };
+  box.onwheel = e => { if (!e.ctrlKey) return; e.preventDefault(); qZoom(z() * Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * (Math.abs(e.deltaY) >= 50 ? 0.002 : 0.01)), e.clientX, e.clientY, box); };
   let drag = null;
-  box.onpointerdown = e => { if (qz <= 1 || e.button !== 0 || e.target.closest(".qzbar")) return; const sc = box.querySelector(".pages");
+  box.onpointerdown = e => { if (z() <= 1 || e.button !== 0 || e.target.closest(".qzbar")) return; const sc = box.querySelector(".pages");
     drag = {x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop}; box.setPointerCapture(e.pointerId); };
   box.onpointermove = e => { if (!drag) return; const sc = box.querySelector(".pages"); sc.scrollLeft = drag.l - (e.clientX - drag.x); sc.scrollTop = drag.t - (e.clientY - drag.y); };
   box.onpointerup = box.onpointercancel = () => { drag = null; };

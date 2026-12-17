@@ -4,6 +4,15 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.5.7
+Main: filed documents no longer come back to Entrada, free categories, batch editing with the same fields as one document, sharp zoom up to 800%
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Fixed: a filed document could stay in Entrada when Windows would not let the program delete the original (the PDF open in another program, or held by OneDrive or the antivirus). The program now tries again, hides it from Entrada at once and deletes it as soon as it is free
+- Fixed: on a "Despesa (fatura ou recibo)" the category was a fixed list ("Tipo") and new categories could not be typed. There is now one Categoria box everywhere: type anything or choose from the list (your categories and the expense types)
+- One document: Pago and Nota added to the invoice form
+- Several documents: the same fields as one document. Invoices: expense or income, supplier, NIF, category, date, note and Pago for all; number, date, total, VAT and Pago of each one in the table. Other documents: process, type, issue date, valid until and "Entregue por" for all; each one's issue date and valid until in the table
+- Zoom: past 1,4x the page is loaded again in high resolution, so a zoomed invoice stays sharp, up to 800%. The large view of a document from the table zooms the same way (buttons, double click, Ctrl + wheel, drag to move)
+
 ## V1.5.6
 Main: Entrada list no longer jumps, groups by supplier or person work on real files, already filed documents shown and discarded in one go, accountant's Excel with several tabs
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.5.6"
+APP_VERSION = "1.5.7"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -385,8 +385,14 @@ def inbox_files():
     d = core.inbox_dir()
     os.makedirs(d, exist_ok=True)
     out = []
+    try:
+        waiting = core.pending_delete_sweep()       # filed already, original still held open by Windows: not shown
+    except Exception:
+        waiting = set()
     for fn in sorted(os.listdir(d), key=lambda x: x.lower()):
         p = os.path.join(d, fn)
+        if fn in waiting:
+            continue
         if os.path.isfile(p) and fn.lower().endswith(core.FILE_TYPES) and not fn.startswith((".", "~")) and ".converting." not in fn:
             st = os.stat(p)
             out.append((fn, p, st.st_size, st.st_mtime))
@@ -1240,7 +1246,7 @@ def _preview_response(path):
                 r = Response(bio.getvalue(), mimetype="image/jpeg")
                 r.headers["Cache-Control"] = "max-age=3600"
                 return r
-            png, _ = render_page(path, page)
+            png, _ = render_page(path, page, 2600 if request.args.get("hd") else 1100)   # hd: sharp when zoomed in
             r = Response(png, mimetype="image/png")
             r.headers["Cache-Control"] = "no-store"
             return r
