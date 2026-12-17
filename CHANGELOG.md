@@ -4,6 +4,11 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.6.1
+Main: choosing a supplier's, client's or person's folder is now two clear buttons at the top of the form
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Fixed: for a document that is not an invoice, keeping it in a supplier's, client's or person's folder was a hidden line in the process list ("Sem processo: pasta de quem é") and its fields showed further down the form, so it looked like it did not exist. The form now starts with "Onde guardar": "Num processo" or "Na pasta de fornecedor, cliente ou pessoa". The second one puts "De quem é", NIF and "É um/a" right there, opens the list of suppliers, clients and people, and needs no process. Same for several documents selected
+
 ## V1.6.0
 Main: a list to choose the supplier, client or person in every box
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

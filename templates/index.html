@@ -3526,8 +3526,14 @@ function renderQueue() {
               <div class="actions" style="margin-top:8px;flex-wrap:wrap"><button class="btn small" id="qhApply">${t("q_hint_apply").replace("{n}", qHint.files.length)}</button>
               <button class="btn ghost small" id="qhSee">${t("q_hint_see")}</button><button class="btn link" id="qhNo">${t("q_hint_no")}</button></div></div>` : ""}
 `}
-        <h3>${t("process")}</h3>
-        <select id="qProp" class="${pid || rid || invAny || toParty ? "" : "warn"}" title="${invAny ? esc(t("inv_proc_help")) : ""}">${!pid && !rid && many && !invAny && !toParty ? `<option value="">${t("choose_property")}</option>` : ""}${!invAny ? `<option value="party" ${toParty ? "selected" : ""}>${t("to_party_opt")}</option>` : ""}${invAny ? `<option value="0" ${!pid && !rid ? "selected" : ""}>${t("inv_no_proc")}</option>` : ""}${propOptions(rid || toParty ? null : pid, !invAny).replace('<option value="">' + t("choose_property") + "</option>", invAny || toParty ? "" : '<option value="">' + t("choose_property") + "</option>")}${rentOpts}${invAny ? `<option value="new">+ ${t("proc_new")}</option>` : ""}</select>
+        <h3>${t(invAny ? "process" : "q_dest")}</h3>
+        ${!invAny ? `<div class="qtypes qdest"><button class="${toParty ? "" : "on"}" data-dest="proc">${t("dest_proc")}</button><button class="${toParty ? "on" : ""}" data-dest="party">${t("dest_party")}</button></div>` : ""}
+        ${toParty ? `<div class="grid2" style="margin-top:10px">
+            <div><label>${t("to_party_who")} *</label><input type="text" id="${many ? "qmSup" : "qSup"}" list="partyNames" autocomplete="off" class="${many || (f.party_short || "").trim() ? "" : "warn"}"
+              value="${esc(many ? (sameF("party_short") ?? "") : (f.party_short || ""))}" placeholder="${esc(many && sameF("party_short") === null ? t("q_various") : t("pay_who_ph"))}"></div>
+            <div><label>NIF</label><input type="text" id="${many ? "qmTax" : "qTax"}" list="partyTaxes" autocomplete="off" value="${esc(many ? (sameF("party_tax") ?? "") : (f.party_tax || ""))}"></div>
+            <div><label>${t("to_party_role")}</label><select id="qRole">${["supplier", "client", "person"].map(k => `<option value="${k}" ${(many ? sameF("party_role") : f.party_role) === k ? "selected" : ""}>${t("role_" + k)}</option>`).join("")}</select></div><div></div></div>
+          <div class="muted small">${t("to_party_help")}</div>` : `<select id="qProp" class="${pid || rid || invAny || toParty ? "" : "warn"}" title="${invAny ? esc(t("inv_proc_help")) : ""}">${!pid && !rid && many && !invAny && !toParty ? `<option value="">${t("choose_property")}</option>` : ""}${invAny ? `<option value="0" ${!pid && !rid ? "selected" : ""}>${t("inv_no_proc")}</option>` : ""}${propOptions(rid || toParty ? null : pid, !invAny).replace('<option value="">' + t("choose_property") + "</option>", invAny || toParty ? "" : '<option value="">' + t("choose_property") + "</option>")}${rentOpts}${invAny ? `<option value="new">+ ${t("proc_new")}</option>` : ""}</select>`}
         ${rid ? `<div class="muted small">${t(dt === "despesa" ? "rt_q_expense_help" : dt === "fatura_comissao" ? "rt_q_fee_help" : "rt_q_doc_help")}</div>` : ""}
 
         <h3>${t("queue_what")}</h3>
@@ -3580,12 +3586,6 @@ function renderQueue() {
           <div><label>${t("valid_until")}</label><input type="text" id="qmExp" placeholder="${esc(sameF("expires") === null ? t("q_various") : datePh())}" value="${esc(sameF("expires") ? fmtD(sameF("expires")) : "")}"></div>
           <div><label>${t("prov_label")}</label><select id="qmProv">${sameF("provider") === null ? `<option value="">${t("q_various")}</option>` : ""}${provOptions(sameF("provider") || "")}</select></div><div></div></div>
           <div class="muted small">${t("q_many_help2")}</div>` : ""}
-        ${toParty ? `<div class="grid2" style="margin-top:10px">
-            <div><label>${t("to_party_who")} *</label><input type="text" id="${many ? "qmSup" : "qSup"}" list="partyNames" autocomplete="off" class="${many || (f.party_short || "").trim() ? "" : "warn"}"
-              value="${esc(many ? (sameF("party_short") ?? "") : (f.party_short || ""))}" placeholder="${esc(many && sameF("party_short") === null ? t("q_various") : t("pay_who_ph"))}"></div>
-            <div><label>NIF</label><input type="text" id="${many ? "qmTax" : "qTax"}" list="partyTaxes" autocomplete="off" value="${esc(many ? (sameF("party_tax") ?? "") : (f.party_tax || ""))}"></div>
-            <div><label>${t("to_party_role")}</label><select id="qRole">${["supplier", "client", "person"].map(k => `<option value="${k}" ${(many ? sameF("party_role") : f.party_role) === k ? "selected" : ""}>${t("role_" + k)}</option>`).join("")}</select></div><div></div></div>
-          <div class="muted small">${t("to_party_help")}</div>` : ""}
         ${!many && r && !r.item.reading && !isInv ? `<div class="grid2" style="margin-top:10px">
           <div><label>${t("issue_date")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
           <div><label>${t("valid_until")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qExp" placeholder="${datePh()}" value="${esc(fmtD(f.expires || ""))}"></div>
@@ -3605,7 +3605,7 @@ function renderQueue() {
     qz = 1; qZoomBind();
   }
   $("qFilter").onchange = e => { qFilter = e.target.value; qSel = new Set(); qCur = null; renderQueue(); };
-  $("qProp").onchange = async e => {
+  if ($("qProp")) $("qProp").onchange = async e => {
     const v = e.target.value;
     if (v === "new") { const g = tg.map(fn => rows[fn].f).find(x => x.artigo || x.descricao) || {};
       const np = await propForm({artigo: g.artigo || "", descricao: g.descricao || ""}, true); if (!np) { renderQueue(); return; }
@@ -3630,6 +3630,15 @@ function renderQueue() {
     }
     tg.forEach(fn => setDocType(fn, b.dataset.k)); renderQueue(); });
   bindF0("qCat2", e => { setCat(f, e.target.value); });
+  $("queuePage").querySelectorAll("[data-dest]").forEach(b => b.onclick = () => {
+    const toP = b.dataset.dest === "party";
+    undoRows(t("orph_undo"), tg);
+    tg.forEach(fn => { const f2 = rows[fn].f; f2.to_party = toP;
+      if (toP) { f2.property_id = null; f2.rental_id = null; f2.property_how = "chosen"; if (!f2.role_set) f2.party_role = guessRole(f2); }
+      readyTick(rows[fn]); });
+    renderQueue(); draftSoon();
+    if (toP) setTimeout(() => { const el = $(qSel.size > 1 ? "qmSup" : "qSup"); if (el && !el.value) { el.focus(); } }, 50);
+  });
   if ($("qRole")) $("qRole").onchange = e => { tg.forEach(fn => { rows[fn].f.party_role = e.target.value; rows[fn].f.role_set = true; }); draftSoon(); };
   $("queuePage").querySelectorAll("[data-pd]").forEach(b => b.onclick = () => { f.pay_dir = b.dataset.pd; f.pays_id = null; renderQueue(); draftSoon(); });
   if ($("qPays")) { qPaysFill(f); $("qPays").onchange = e => { f.pays_id = +e.target.value || null; f.pays_auto = false; draftSoon(); }; }
