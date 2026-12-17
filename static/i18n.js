@@ -2024,3 +2024,19 @@ Object.assign(T.en, {q_grp_pos: "{i} of {n} in the group", q_grp_back: "Back to 
   q_batch_help2: "Here each one's dates. Double click a row to open that document alone. On the right what they all share."});
 Object.assign(T.pt, {pay_to: "Pago a", pay_from: "Recebido de", pay_ref: "Referência", pay_who_ph: "Pessoa, fornecedor ou cliente"});
 Object.assign(T.en, {pay_to: "Paid to", pay_from: "Received from", pay_ref: "Reference", pay_who_ph: "Person, supplier or client"});
+Object.assign(T.pt, {found_by_person: "Sugerido: uma pessoa deste processo aparece no documento. Confirme", found_by_supplier: "Sugerido: os outros documentos deste fornecedor estão neste processo. Confirme"});
+Object.assign(T.en, {found_by_person: "Suggested: a person of this process is on the document. Please confirm", found_by_supplier: "Suggested: this supplier's other documents are in this process. Please confirm"});
+Object.assign(T.pt, {to_party_opt: "Sem processo: guardar na pasta de quem é (fornecedor, cliente ou pessoa)", to_party_who: "De quem é",
+  to_party_role: "É um/a", role_supplier: "Fornecedor", role_client: "Cliente", role_person: "Pessoa",
+  to_party_help: "Fica em Fornecedores, Clientes ou Pessoas / nome / Documentos / ano, e aparece na página dessa pessoa ou nas pesquisas pelo nome ou NIF."});
+Object.assign(T.en, {to_party_opt: "No process: save in the folder of whom it belongs to (supplier, client or person)", to_party_who: "Whose it is",
+  to_party_role: "It is a", role_supplier: "Supplier", role_client: "Client", role_person: "Person",
+  to_party_help: "Saved in Suppliers, Clients or People / name / Documents / year, and shown on that person's page and in searches by name or tax number."});
+Object.assign(T.pt, {to_party_opt: "Sem processo: pasta do fornecedor, cliente ou pessoa", in_folder_of: "Na pasta de {r}",
+  pd_edit_help: "O ficheiro fica onde está. Mudam só os dados que o programa guarda e mostra."});
+Object.assign(T.en, {to_party_opt: "No process: folder of the supplier, client or person", in_folder_of: "In the {r}'s folder",
+  pd_edit_help: "The file stays where it is. Only the details the program keeps and shows change."});
+Object.assign(T.pt, {in_folder_of: "Guardado na pasta: {r}"});
+Object.assign(T.en, {in_folder_of: "Kept in the folder: {r}"});
+Object.assign(T.pt, {to_party_opt: "Sem processo: pasta de quem é"});
+Object.assign(T.en, {to_party_opt: "No process: the owner's folder"});

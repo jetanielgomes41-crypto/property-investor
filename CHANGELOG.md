@@ -4,6 +4,14 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.5.9
+Main: documents that are not invoices can go to a supplier's, client's or person's folder without a process; the process is suggested from the people and suppliers
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Entrada, documents that are not invoices: the process list has "Sem processo: pasta do fornecedor, cliente ou pessoa". Then "De quem é" (with suggestions from suppliers, clients and Pessoas), NIF and "É um/a" Fornecedor, Cliente or Pessoa (chosen for you when the name or NIF is a saved person). Works for one document or several selected
+- Those documents are kept in Fornecedores, Clientes or Pessoas / name / Documentos / year, shown in Documentos ("Guardado na pasta: ...") with their own panel and edit window, and on the person's page
+- The process is now also suggested from who is on the document: a person of exactly one open process whose NIF is on it, or a supplier whose other documents all went to one open process. Shown as a suggestion to confirm, never filed on its own
+- Documentos: payment receipts show as "Comprovativo"
+
 ## V1.5.8
 Main: payment and transfer receipts without a process, Atualizar button, one document of a group opened on its own
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

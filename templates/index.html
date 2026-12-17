@@ -1227,7 +1227,8 @@ function recheck(r) {
   const f = r.f, n = [];
   if (f.family === "property") {
     const inv = INV_TYPES.includes(f.doc_type);            // an invoice: the process is optional, who issued it is not
-    if (!inv && !propById(f.property_id) && !f.rental_id) n.push("property");
+    if (!inv && f.to_party) { if (!(f.party_short || "").trim()) n.push("party"); }
+    else if (!inv && !propById(f.property_id) && !f.rental_id) n.push("property");
     if (f.rental_id && f.doc_type === "despesa" && !num(f.total)) n.push("total");
     if (inv && !(f.party_short || "").trim()) n.push("party");
     if (f.doc_type === "comprovativo" && !num(f.total)) n.push("total");
@@ -1447,6 +1448,13 @@ function scopeFor(fn) {
   });
 }
 function readyTick(r) { recheck(r); if (!r.need.length && !r.status && !r.item.reading) r.checked = true; }
+/* who a document belongs to, when it goes to a folder and not a process: a saved person, otherwise a supplier */
+function guessRole(f) {
+  const tax = normTax(f.party_tax), nm = plainTxt(f.party_short);
+  if ((S.people_brief || []).some(p => (tax && normTax(p.tax) === tax) || (nm && plainTxt(p.name) === nm))) return "person";
+  if (["id_owner", "id_client", "kyc_buyer", "kyc_seller"].includes(f.doc_type)) return "person";
+  return "supplier";
+}
 function setProp(fn, pid) {
   const r = rows[fn]; if (!r) return;
   r.f.property_id = pid; r.f.property_how = "chosen";
@@ -3397,6 +3405,7 @@ function renderQueue() {
   const sameF = k => tg.length && tg.every(fn => String(rows[fn].f[k] ?? "") === String(rows[tg[0]].f[k] ?? "")) ? String(rows[tg[0]].f[k] ?? "") : null;
   const mKind = manyInv ? sameF("kind") : null, mFam = manyInv ? sameF("family") : null;
   const isInv = INV_TYPES.includes(dt) || famInv;
+  const toParty = !isInv && (many ? tg.length && tg.every(fn => rows[fn].f.to_party) : !!(f && f.to_party));
   const invAny = isInv || manyInv;
   const dtInv = famInv ? (f.kind === "income" ? "fatura_comissao" : "despesa") : dt;
   const grp = !many && isInv && qCur ? sameParty(qCur).filter(x => files.includes(x)) : [];
@@ -3442,7 +3451,7 @@ function renderQueue() {
               <button class="btn ghost small" id="qhSee">${t("q_hint_see")}</button><button class="btn link" id="qhNo">${t("q_hint_no")}</button></div></div>` : ""}
 `}
         <h3>${t("process")}</h3>
-        <select id="qProp" class="${pid || rid || invAny ? "" : "warn"}" title="${invAny ? esc(t("inv_proc_help")) : ""}">${!pid && !rid && many && !invAny ? `<option value="">${t("choose_property")}</option>` : ""}${invAny ? `<option value="0" ${!pid && !rid ? "selected" : ""}>${t("inv_no_proc")}</option>` : ""}${propOptions(rid ? null : pid, !invAny).replace('<option value="">' + t("choose_property") + "</option>", invAny ? "" : '<option value="">' + t("choose_property") + "</option>")}${rentOpts}${invAny ? `<option value="new">+ ${t("proc_new")}</option>` : ""}</select>
+        <select id="qProp" class="${pid || rid || invAny || toParty ? "" : "warn"}" title="${invAny ? esc(t("inv_proc_help")) : ""}">${!pid && !rid && many && !invAny && !toParty ? `<option value="">${t("choose_property")}</option>` : ""}${!invAny ? `<option value="party" ${toParty ? "selected" : ""}>${t("to_party_opt")}</option>` : ""}${invAny ? `<option value="0" ${!pid && !rid ? "selected" : ""}>${t("inv_no_proc")}</option>` : ""}${propOptions(rid || toParty ? null : pid, !invAny).replace('<option value="">' + t("choose_property") + "</option>", invAny || toParty ? "" : '<option value="">' + t("choose_property") + "</option>")}${rentOpts}${invAny ? `<option value="new">+ ${t("proc_new")}</option>` : ""}</select>
         ${rid ? `<div class="muted small">${t(dt === "despesa" ? "rt_q_expense_help" : dt === "fatura_comissao" ? "rt_q_fee_help" : "rt_q_doc_help")}</div>` : ""}
 
         <h3>${t("queue_what")}</h3>
@@ -3495,6 +3504,12 @@ function renderQueue() {
           <div><label>${t("valid_until")}</label><input type="text" id="qmExp" placeholder="${esc(sameF("expires") === null ? t("q_various") : datePh())}" value="${esc(sameF("expires") ? fmtD(sameF("expires")) : "")}"></div>
           <div><label>${t("prov_label")}</label><select id="qmProv">${sameF("provider") === null ? `<option value="">${t("q_various")}</option>` : ""}${provOptions(sameF("provider") || "")}</select></div><div></div></div>
           <div class="muted small">${t("q_many_help2")}</div>` : ""}
+        ${toParty ? `<div class="grid2" style="margin-top:10px">
+            <div><label>${t("to_party_who")} *</label><input type="text" id="${many ? "qmSup" : "qSup"}" list="partyNames" autocomplete="off" class="${many || (f.party_short || "").trim() ? "" : "warn"}"
+              value="${esc(many ? (sameF("party_short") ?? "") : (f.party_short || ""))}" placeholder="${esc(many && sameF("party_short") === null ? t("q_various") : t("pay_who_ph"))}"></div>
+            <div><label>NIF</label><input type="text" id="${many ? "qmTax" : "qTax"}" list="partyTaxes" autocomplete="off" value="${esc(many ? (sameF("party_tax") ?? "") : (f.party_tax || ""))}"></div>
+            <div><label>${t("to_party_role")}</label><select id="qRole">${["supplier", "client", "person"].map(k => `<option value="${k}" ${(many ? sameF("party_role") : f.party_role) === k ? "selected" : ""}>${t("role_" + k)}</option>`).join("")}</select></div><div></div></div>
+          <div class="muted small">${t("to_party_help")}</div>` : ""}
         ${!many && r && !r.item.reading && !isInv ? `<div class="grid2" style="margin-top:10px">
           <div><label>${t("issue_date")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
           <div><label>${t("valid_until")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qExp" placeholder="${datePh()}" value="${esc(fmtD(f.expires || ""))}"></div>
@@ -3520,6 +3535,9 @@ function renderQueue() {
       const np = await propForm({artigo: g.artigo || "", descricao: g.descricao || ""}, true); if (!np) { renderQueue(); return; }
       undoRows(t("orph_undo"), tg); tg.forEach(fn => setProp(fn, np)); renderQueue(); return; }
     undoRows(t("orph_undo"), tg);
+    if (v === "party") { tg.forEach(fn => { const f2 = rows[fn].f; f2.to_party = true; f2.property_id = null; f2.rental_id = null; f2.property_how = "chosen";
+        if (!f2.party_role) f2.party_role = guessRole(f2); readyTick(rows[fn]); }); renderQueue(); return; }
+    tg.forEach(fn => { rows[fn].f.to_party = false; });
     if (v.startsWith("r")) { const rl = (S.rentals_brief || []).find(x => x.id === +v.slice(1));
       tg.forEach(fn => { const f2 = rows[fn].f; f2.rental_id = +v.slice(1); f2.property_id = rl ? rl.property_id : null; f2.property_how = "chosen"; readyTick(rows[fn]); });
       renderQueue(); return; }
@@ -3536,6 +3554,7 @@ function renderQueue() {
     }
     tg.forEach(fn => setDocType(fn, b.dataset.k)); renderQueue(); });
   bindF0("qCat2", e => { setCat(f, e.target.value); });
+  if ($("qRole")) $("qRole").onchange = e => { tg.forEach(fn => { rows[fn].f.party_role = e.target.value; rows[fn].f.role_set = true; }); draftSoon(); };
   $("queuePage").querySelectorAll("[data-pd]").forEach(b => b.onclick = () => { f.pay_dir = b.dataset.pd; f.pays_id = null; renderQueue(); draftSoon(); });
   if ($("qPays")) { qPaysFill(f); $("qPays").onchange = e => { f.pays_id = +e.target.value || null; f.pays_auto = false; draftSoon(); }; }
   bindF0("qNote", e => { f.note = e.target.value.trim(); });
@@ -3584,7 +3603,8 @@ function renderQueue() {
   bindF("qAmt", e => { f.total = e.target.value; recheck(r); if ($("qPays")) qPaysFill(f); });
   bindF("qCat", e => { f.exp_cat = e.target.value; });
   bindF("qProv", e => { f.provider = e.target.value; });
-  bindF("qSup", e => { f.party_short = f.party_name = e.target.value.trim(); f.guessed = false; partyFromName(f, f.party_short); recheck(r); renderQueue(); qLookSimilar(qCur); });
+  bindF("qSup", e => { f.party_short = f.party_name = e.target.value.trim(); f.guessed = false; partyFromName(f, f.party_short);
+    if (f.to_party && !f.role_set) f.party_role = guessRole(f); recheck(r); renderQueue(); qLookSimilar(qCur); });
   if ($("qhApply")) $("qhApply").onclick = () => qHintApply(false);
   if ($("qhSee")) $("qhSee").onclick = () => qHintApply(true);
   if ($("qhNo")) $("qhNo").onclick = () => { qHintNo.add(qHint.fn + "|" + (qHint.name || qHint.tax)); qHint = null; renderQueue(); };
@@ -4126,8 +4146,8 @@ async function loadDocs() {
     <tr class="r ${curDoc && curDoc.id === d.id ? "on" : ""}" data-id="${d.id}" onclick="pickDoc(${d.id})" ondblclick="previewDoc(${d.id}, docs)">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="dk" data-id="${d.id}" ${docSel.has(d.id) ? "checked" : ""}></td>
       <td>${esc(fmtD(d.doc_date))}</td>
-      <td>${d.family === "property" ? esc(propTypeName(d.doc_type)) : `<span class="kdot ${d.kind}"></span>${t(d.kind)}`}</td>
-      <td class="wrap"><b>${esc(d.prop_ref || "")}</b> <span class="muted">${esc(d.prop_address || "")}</span></td>
+      <td>${d.family === "property" || d.family === "partydoc" ? esc(propTypeName(d.doc_type)) : d.family === "payment" ? `<span class="kdot ${d.kind}"></span>${t("pay_tag")}` : `<span class="kdot ${d.kind}"></span>${t(d.kind)}`}</td>
+      <td class="wrap">${d.family === "partydoc" ? `<span class="muted">${esc(t("in_folder_of").replace("{r}", t("role_" + d.kind)))}</span>` : `<b>${esc(d.prop_ref || "")}</b> <span class="muted">${esc(d.prop_address || "")}</span>`}</td>
       <td class="wrap small">${esc((ppl[d.property_id] || []).join(", "))}</td>
       <td class="small">${esc([d.number, d.party_name].filter(Boolean).join(" | "))}</td>
       <td>${d.expires ? `<span class="${d.expires < new Date().toISOString().slice(0, 10) ? "state expired" : ""}">${esc(fmtD(d.expires))}</span>` : ""}</td>
@@ -4173,6 +4193,7 @@ async function pickDoc(id) {
 async function renderDocInfo() {
   const d = curDoc, box = $("docInfo");
   if (d.family === "property") { renderPropDocInfo(); return; }
+  if (d.family === "partydoc") { renderPartyDocInfo(); return; }
   if (!editing) {
     const c = S.companies.find(x => x.id === d.company_id);
     box.innerHTML = `
@@ -4284,6 +4305,44 @@ function renderPropDocInfo() {
 }
 function histDetail(js) {
   try { const o = JSON.parse(js); return ": " + esc(Object.keys(o).join(", ")); } catch (e) { return ""; }
+}
+/* a document kept in a supplier's, client's or person's folder (no process) */
+function renderPartyDocInfo() {
+  const d = curDoc, box = $("docInfo");
+  box.innerHTML = `<h2 style="margin-bottom:6px">${esc(propTypeName(d.doc_type))}</h2>
+    <div class="muted small">${esc(t("role_" + d.kind))}: <b>${esc(d.party_name || "")}</b>${d.party_tax ? " | NIF " + esc(d.party_tax) : ""}</div>
+    <div class="grid2" style="margin-top:8px">
+      <div><label>${t("issue_date")}</label>${esc(fmtD(d.doc_date))}</div><div><label>${t("inv_number")}</label>${esc(d.number) || "&nbsp;"}</div>
+      <div><label>${t("valid_until")}</label>${d.expires ? esc(fmtD(d.expires)) : "&nbsp;"}</div><div></div></div>
+    ${d.note ? `<label>${t("note")}</label><div>${esc(d.note)}</div>` : ""}
+    <label>${t("file_name")}</label><div class="fname">${esc(d.rel_path || "")}</div>
+    <div class="btns">
+      <button class="btn small" onclick="docAct('open')">${t("open")}</button>
+      <button class="btn ghost small" onclick="docAct('reveal')">${t("show_folder")}</button>
+      <button class="btn ghost small" onclick="saveCopy()">${t("save_copy")}</button>
+      <button class="btn ghost small" onclick="partyDocEdit()">${t("edit")}</button>
+      <button class="btn ghost small" onclick="removeDoc()">${t("remove")}</button></div>`;
+}
+function partyDocEdit() {
+  const d = curDoc; partyLists();
+  modal(`<h2>${esc(propTypeName(d.doc_type))}</h2>
+    <label>${t("queue_what")}</label><select id="pdT">${(S.prop_types || []).map(x => `<option value="${x[0]}" ${x[0] === d.doc_type ? "selected" : ""}>${esc(propTypeName(x[0]))}</option>`).join("")}</select>
+    <div class="grid2"><div><label>${t("to_party_who")} *</label><input type="text" id="pdN" list="partyNames" value="${esc(d.party_name || "")}"></div>
+      <div><label>NIF</label><input type="text" id="pdX" list="partyTaxes" value="${esc(d.party_tax || "")}"></div>
+      <div><label>${t("issue_date")}</label><input type="text" id="pdD" value="${esc(fmtD(d.doc_date))}" placeholder="${datePh()}"></div>
+      <div><label>${t("valid_until")}</label><input type="text" id="pdE" value="${esc(d.expires ? fmtD(d.expires) : "")}" placeholder="${datePh()}"></div>
+      <div><label>${t("inv_number")}</label><input type="text" id="pdU" value="${esc(d.number || "")}"></div>
+      <div><label>${t("note")}</label><input type="text" id="pdO" value="${esc(d.note || "")}"></div></div>
+    <p class="muted small">${t("pd_edit_help")}</p>
+    <div class="actions"><button class="btn" id="pdOk">${t("save")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button><span class="status bad" id="pdErr"></span></div>`);
+  $("pdOk").onclick = async () => {
+    const dd = parseD($("pdD").value.trim()), ee = $("pdE").value.trim() ? parseD($("pdE").value.trim()) : "";
+    if (!dd || ($("pdE").value.trim() && !ee)) { $("pdErr").textContent = t("err_date"); return; }
+    if (!$("pdN").value.trim()) { $("pdErr").textContent = t("err_party"); return; }
+    try { await api("/api/docs/" + d.id, {doc_type: $("pdT").value, party_name: $("pdN").value.trim(), party_tax: $("pdX").value.trim(), doc_date: dd, expires: ee,
+        number: $("pdU").value.trim(), note: $("pdO").value.trim()});
+      closeModal(); toast(t("saved")); await loadDocs(); } catch (e) { $("pdErr").textContent = t(e.message); }
+  };
 }
 async function docAct(kind) { try { await api("/api/open", {doc: curDoc.id, reveal: kind === "reveal"}); } catch (e) { fail(e); } }
 async function saveCopy() {

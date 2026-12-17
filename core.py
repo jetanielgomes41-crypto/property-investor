@@ -656,6 +656,18 @@ def accounting_folder(s, company, kind, doc_date, con):
     return os.path.join(company_root(s, company, con), w["acc"], doc_date[:4], month_folder(w, doc_date, s), w[kind])
 
 
+# a document of a supplier, client or person that belongs to no process: Fornecedores, Clientes or Pessoas / name / Documentos / year
+PARTY_DOC_WORDS = {"pt": ("Pessoas", "Documentos"), "en": ("People", "Documents"), "es": ("Personas", "Documentos"), "fr": ("Personnes", "Documents")}
+PARTY_ROLES = ("supplier", "client", "person")
+
+
+def party_doc_folder(s, company, role, party, doc_date, con):
+    w = folder_words(s)
+    pw = PARTY_DOC_WORDS.get(s.get("folder_lang") or "pt", PARTY_DOC_WORDS["pt"])
+    group = {"supplier": w["suppliers"], "client": w["clients"]}.get(role, pw[0])
+    return os.path.join(company_root(s, company, con), group, clean_part(party, " ") or "-", pw[1], doc_date[:4])
+
+
 def party_folder(s, company, kind, party, doc_date, con):
     w = folder_words(s)
     group = w["suppliers"] if kind == "expense" else w["clients"]
@@ -1145,6 +1157,9 @@ def file_document(src_path, f, force=False):
         f = dict(f, property_id=(r[0] if r else None) or f.get("property_id"))
     elif rid and f.get("family") == "property" and f.get("doc_type") != "fatura_comissao":
         return file_rental_doc(src_path, f, force)          # a document of a unit: lease, identification, inventory
+    if f.get("family") == "property" and f.get("to_party") and f.get("doc_type") not in INVOICE_PROP_TYPES \
+            and not _int(f.get("property_id")) and not rid:
+        return file_party_doc(src_path, f, force)
     if f.get("family") == "property" and f.get("doc_type") in INVOICE_PROP_TYPES:
         f = as_invoice(f)
     if f.get("family") == "property":
@@ -1267,6 +1282,17 @@ def update_document(doc_id, f):
             if old.get("family") == "property":
                 con.close()
                 return update_property_doc(doc_id, f)
+            if old.get("family") == "partydoc":            # a supplier's, client's or person's document: its details only, the file stays
+                upd = {k: str(f[k]).strip() for k in ("doc_date", "number", "party_tax", "party_name", "note", "expires") if k in f and f[k] is not None}
+                if "doc_type" in f and f["doc_type"] in PROP_TYPE_KEYS:
+                    upd["doc_type"] = f["doc_type"]
+                if upd.get("doc_date") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", upd["doc_date"]):
+                    raise ValueError("err_date")
+                if upd:
+                    con.execute("UPDATE documents SET " + ", ".join(k + "=?" for k in upd) + ", updated_at=? WHERE id=?", (*upd.values(), now(), doc_id))
+                    log(con, doc_id, "edited", upd)
+                    con.commit()
+                return {"id": doc_id}
             merged = dict(old)
             merged.update({k: v for k, v in f.items() if k in ("company_id", "kind", "doc_date", "number", "party_tax", "party_name",
                                                                  "total", "currency", "vat", "category", "paid", "note", "doc_type", "property_id")})
@@ -1475,7 +1501,7 @@ def list_documents(company_id=None, year="", month="", kind="", q="", removed=Fa
     if person_id:
         # the person's processes, and documents in the person's name or NIF (a transfer made to them, for example)
         sql += (" AND (d.property_id IN (SELECT property_id FROM process_people WHERE person_id=?)"
-                " OR (d.family IN ('invoice','payment') AND EXISTS (SELECT 1 FROM people pe WHERE pe.id=? AND ("
+                " OR (d.family IN ('invoice','payment','partydoc') AND EXISTS (SELECT 1 FROM people pe WHERE pe.id=? AND ("
                 "(COALESCE(pe.tax,'')<>'' AND REPLACE(COALESCE(d.party_tax,''),' ','') LIKE '%' || REPLACE(pe.tax,' ','')) "
                 "OR LOWER(TRIM(d.party_name))=LOWER(TRIM(pe.name))))))")
         args += [int(person_id), int(person_id)]
@@ -2534,6 +2560,80 @@ def doc_folder(s, p, f):
     return property_folder(s, p, f.get("stage"), f.get("doc_type"))
 
 
+def file_party_doc(src_path, f, force=False):
+    """A document that belongs to a supplier, a client or a person and to no process (a certificate, a declaration,
+    an ID, a bank detail...): one copy in that party's Documentos folder, checked and locked."""
+    s = fix_folder_lang(get_settings())
+    party = str(f.get("party_short") or f.get("party_name") or "").strip()
+    if not party:
+        raise ValueError("err_party")
+    if f.get("doc_type") and f["doc_type"] not in PROP_TYPE_KEYS:
+        raise ValueError("err_value")
+    role = f.get("party_role") if f.get("party_role") in PARTY_ROLES else "supplier"
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", f.get("doc_date") or ""):
+        f = dict(f, doc_date=date.today().isoformat())
+    with lock:
+        con = db(s)
+        made = None
+        tmp_pdf = None
+        try:
+            company = con.execute("SELECT * FROM companies WHERE id=?", (first_company_id(con),)).fetchone()
+            if not company:
+                raise ValueError("err_company")
+            company = dict(company)
+            ext = os.path.splitext(src_path)[1].lower()
+            keep_image = ext == ".docx" or (f.get("doc_type") == "photos" and ext in IMAGE_EXT)
+            if ext != ".pdf" and not keep_image:
+                tmp_pdf = src_path + ".converting.pdf"
+                image_to_pdf(src_path, tmp_pdf)
+                source_file = tmp_pdf
+            else:
+                source_file = src_path
+            digest = sha256_file(source_file)
+            dups = rows(con.execute("SELECT id, rel_path FROM documents WHERE removed=0 AND sha256=?", (digest,)))
+            if dups and not force:
+                return {"duplicate": dups}
+            folder = party_doc_folder(s, company, role, party, f["doc_date"], con)
+            base = build_prop_name(s.get("prop_name_pattern") or DEFAULT_SETTINGS["prop_name_pattern"],
+                                   {"type": prop_type_name(f.get("doc_type") or "prop_other", flang(s)), "ref": party, "doc_date": f["doc_date"],
+                                    "number": f.get("number", ""), "address": "", "issuer": party},
+                                   s["replace_char"], date_fmt=s.get("date_format", "DMY"))
+            made = _place_copy(source_file, folder, base, digest, ext=(".jpg" if ext == ".jpeg" else ext) if keep_image else ".pdf")
+            rel = _rel(s, made)
+            cur = con.execute(
+                "INSERT INTO documents(company_id, kind, doc_date, number, party_tax, party_name, total, currency, vat, category, paid, note, "
+                "rel_path, sha256, original_name, source, atcud, filed_at, updated_at, rel_path2, doc_type, family, property_id, expires, stage, provider) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (company["id"], role, f["doc_date"], str(f.get("number", "")).strip(), str(f.get("party_tax") or "").strip(), party,
+                 "", "", "", "", 0, str(f.get("note", "")).strip(), rel, digest, os.path.basename(src_path), f.get("source", "manual"),
+                 "", now(), now(), "", f.get("doc_type") or "prop_other", "partydoc", None, f.get("expires") or "", "",
+                 f.get("provider") if f.get("provider") in PROVIDERS else ""))
+            doc_id = cur.lastrowid
+            try:
+                import readers
+                con.execute("UPDATE documents SET body=? WHERE id=?", (readers.pdf_text(made), doc_id))
+            except Exception:
+                pass
+            log(con, doc_id, "filed", {"file": rel, "sha256": digest, "from": os.path.basename(src_path), "party": party, "role": role,
+                                       "user": current_user(s), "forced_duplicate": bool(dups)})
+            con.commit()
+        except Exception:
+            if made:
+                try:
+                    make_writable(made)
+                    os.remove(made)
+                except OSError:
+                    pass
+            raise
+        finally:
+            con.close()
+            if tmp_pdf and os.path.exists(tmp_pdf):
+                os.remove(tmp_pdf)
+        if not remove_retry(src_path):
+            pending_delete_add(src_path)
+        return {"id": doc_id, "rel_path": rel, "rel_path2": ""}
+
+
 def file_property_doc(src_path, f, force=False):
     """Files one inbox file as a document of a process: one copy, in the process folder, checked and locked.
     Photos keep their image format; every other image becomes a PDF."""
@@ -2822,6 +2922,39 @@ def match_property(con, hints):
                 hit.append(p)
         if len(hit) == 1:
             return hit[0]["id"], "address"
+    return match_by_party(con, props, hints)
+
+
+def match_by_party(con, props, hints):
+    """Nothing about the property on the paper: the people and suppliers say it. A person of exactly one open process
+    whose NIF is on the document (an ID, a contract, a transfer), or a supplier whose earlier documents all went to one
+    open process. Only a suggestion: the screen says how it was found."""
+    open_ids = {p["id"] for p in props}
+    if not open_ids:
+        return None, ""
+    text = hints.get("text") or ""
+    nifs = set(re.findall(r"(?<!\d)(\d{9})(?!\d)", re.sub(r"(?<=\d)[ .](?=\d)", "", text[:20000])))
+    tax = re.sub(r"\D", "", hints.get("tax") or "")[-9:]
+    if len(tax) == 9:
+        nifs.add(tax)
+    if nifs:
+        hit = set()
+        for r in con.execute("SELECT pp.property_id, REPLACE(REPLACE(COALESCE(pe.tax,''),' ',''),'PT','') FROM process_people pp "
+                             "JOIN people pe ON pe.id=pp.person_id WHERE COALESCE(pe.tax,'')<>''"):
+            if r[0] in open_ids and r[1][-9:] in nifs:
+                hit.add(r[0])
+        if len(hit) == 1:
+            return hit.pop(), "person"
+    name = plain(hints.get("name") or "").strip()
+    if len(tax) == 9 or len(name) >= 4:
+        seen = {}
+        for r in con.execute("SELECT property_id, party_tax, party_name FROM documents WHERE removed=0 AND property_id>0 "
+                             "AND family IN ('invoice','payment','property')"):
+            same = (len(tax) == 9 and re.sub(r"\D", "", r[1] or "")[-9:] == tax) or (not tax and name and plain(r[2] or "").strip() == name)
+            if same and r[0] in open_ids:
+                seen[r[0]] = seen.get(r[0], 0) + 1
+        if len(seen) == 1:
+            return next(iter(seen)), "supplier"
     return None, ""
 
 
