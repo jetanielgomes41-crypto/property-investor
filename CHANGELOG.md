@@ -4,6 +4,13 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.6.0
+Main: a list to choose the supplier, client or person in every box
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Fixed: the supplier, client or person boxes only suggested names after typing (the browser's own list), and in some windows not at all, so in "Sem processo: pasta de quem é" there was nothing to choose from. Every such box (Entrada, several documents, receipts, Faturas, process expenses, documents in a folder) now opens the program's own list when clicked: name, NIF and whether it is a person or a supplier/client. Typing filters it by name or NIF; arrows and Enter choose. Choosing fills the NIF (or the name) as before
+- Fixed: with the screen size setting other than 100%, the box drawn with the mouse over Entrada documents was drawn in the wrong place
+- Fixed: in the invoice edit window the buttons ran off the edge ("Mostrar na pasta" cut, "Retirar" out of reach). Buttons now wrap to a second line when there is no room
+
 ## V1.5.9
 Main: documents that are not invoices can go to a supplier's, client's or person's folder without a process; the process is suggested from the people and suppliers
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

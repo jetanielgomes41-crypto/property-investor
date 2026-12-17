@@ -143,7 +143,7 @@ tr.ir.done td{opacity:.45}
 .status{font-size:13px;margin-top:5px;color:var(--glacier);min-height:16px}
 .status.bad{color:#ff6b6b}
 .legal{font-size:12.5px;color:var(--glacier);margin-top:4px}
-.actions{display:flex;gap:10px;margin-top:20px;align-items:center}
+.actions{display:flex;gap:10px;margin-top:20px;align-items:center;flex-wrap:wrap}
 .notice{background:var(--panel2);border-left:3px solid var(--red);padding:9px 12px;border-radius:4px;font-size:13.5px;margin:10px 0}
 /* archive */
 #v-archive{flex-direction:column}
@@ -368,6 +368,11 @@ body.qfocus .qmain{grid-template-columns:minmax(0,1fr) 460px}
 #modalBox.wide{max-width:980px;width:94vw}
 .tsearch{position:relative}
 .tsearch input{font-size:15px;padding:10px 12px}
+.ppbox{position:fixed;z-index:200;background:#111;border:1px solid var(--shadow);border-radius:6px;overflow:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.ppi{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 10px;cursor:pointer;font-size:13px;border-bottom:1px solid #1d1d1d}
+.ppi b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ppi span{color:var(--glacier);font-size:12px}.ppi em{font-style:normal;font-size:11px;color:var(--shadow);text-transform:uppercase}
+.ppi:hover,.ppi.on{background:#2a0000}
+input[list="partyNames"],input[list="partyTaxes"],input[data-pp]{padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
 .tsug{position:absolute;left:0;right:0;top:100%;z-index:5;background:#111;border:1px solid var(--shadow);border-radius:0 0 6px 6px;max-height:300px;overflow:auto}
 .tsug .ts{padding:8px 12px;cursor:pointer}
 .tsug .ts.on,.tsug .ts:hover{background:#2a0000}
@@ -1920,6 +1925,77 @@ function allParties() {
   (S.people_brief || []).forEach(p => { const k = p.tax ? "T" + normTax(p.tax) : "N" + plainTxt(p.name); if (!seen.has(k)) { seen.add(k); P.push({name: p.name, tax: p.tax || "", category: ""}); } });
   return P;
 }
+/* ---- the picker of every supplier, client and person box (inputs with list="partyNames" or "partyTaxes"): clicking
+   the box opens the list, typing filters it by name or NIF, arrows and Enter choose. The browser's own suggestion list
+   only shows after typing, and not at all in some windows, so the program draws its own. Choosing fires "change",
+   so each box does what it did when a name was typed (the NIF fills from the name, the name from the NIF). */
+const PP = {el: null, box: null, items: [], i: -1, t: null};
+function ppEntries() {
+  const ppl = S.people_brief || [];
+  return allParties().map(p => ({name: p.name, tax: p.tax || "",
+    person: ppl.some(x => (p.tax && x.tax && normTax(x.tax) === normTax(p.tax)) || plainTxt(x.name) === plainTxt(p.name))}));
+}
+function ppOpen(el) {
+  if (!PP.box) { PP.box = document.createElement("div"); PP.box.className = "ppbox"; document.body.appendChild(PP.box);
+    PP.box.addEventListener("mousedown", e => { e.preventDefault(); const it = e.target.closest(".ppi"); if (it) ppPick(+it.dataset.i); }); }
+  PP.el = el; ppRender();
+  if (!PP.loop) { PP.loop = true; const tick = () => { if (!PP.el) { PP.loop = false; return; } ppPlace(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+}
+function ppRender() {
+  const el = PP.el; if (!el || !document.body.contains(el)) { ppClose(); return; }
+  const raw = el.value.trim(), q = plainTxt(raw), qd = raw.replace(/\D/g, "");
+  let L = ppEntries();
+  if (q) L = L.filter(p => plainTxt(p.name).includes(q) || (qd.length >= 2 && normTax(p.tax).includes(qd)));
+  L.sort((a, b) => ((plainTxt(b.name).startsWith(q) || normTax(b.tax).startsWith(qd || "~")) - (plainTxt(a.name).startsWith(q) || normTax(a.tax).startsWith(qd || "~"))) || a.name.localeCompare(b.name));
+  PP.items = L.slice(0, 80); PP.i = -1;
+  if (!PP.items.length) { PP.box.style.display = "none"; return; }
+  PP.box.innerHTML = PP.items.map((p, i) => `<div class="ppi" data-i="${i}"><b>${esc(p.name)}</b><span>${esc(p.tax)}</span><em>${t(p.person ? "role_person" : "pp_company")}</em></div>`).join("");
+  PP.box.style.display = "block";
+  ppPlace();
+}
+/* the screen size setting zooms the page: a box placed by screen position is drawn at that position times the zoom */
+function bodyZoom() { return parseFloat(document.body.style.zoom) || 1; }
+function ppPlace() {
+  const el = PP.el; if (!el || !PP.box || PP.box.style.display === "none") return;
+  const r = el.getBoundingClientRect(), z = bodyZoom();
+  if (r.bottom < 0 || r.top > window.innerHeight || !r.width) { ppClose(); return; }      // the box scrolled out of sight
+  const w = Math.max(r.width, 300), h = Math.min(320, PP.items.length * 34 + 4);
+  const below = window.innerHeight - r.bottom > h + 8 || r.top < h + 8;
+  Object.assign(PP.box.style, {left: Math.max(4, Math.min(r.left, window.innerWidth - w - 8)) / z + "px", width: w / z + "px", maxHeight: h / z + "px",
+    top: (below ? r.bottom + 2 : r.top - h - 2) / z + "px"});
+}
+function ppMark(d) {
+  if (!PP.items.length) return;
+  PP.i = Math.max(0, Math.min(PP.items.length - 1, PP.i + d));
+  PP.box.querySelectorAll(".ppi").forEach((x, i) => x.classList.toggle("on", i === PP.i));
+  const on = PP.box.querySelector(".ppi.on"); if (on) on.scrollIntoView({block: "nearest"});
+}
+function ppPick(i) {
+  const p = PP.items[i], el = PP.el; if (!p || !el) return;
+  el.value = el.dataset.pp === "tax" ? (p.tax || p.name) : p.name;
+  ppClose();
+  el.dispatchEvent(new Event("change", {bubbles: true}));
+}
+function ppClose() { if (PP.box) PP.box.style.display = "none"; PP.items = []; PP.i = -1; PP.el = null; }
+document.addEventListener("focusin", e => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement)) return;
+  const l = el.getAttribute("list");
+  if (l === "partyNames" || l === "partyTaxes") { el.dataset.pp = l === "partyTaxes" ? "tax" : "name"; el.removeAttribute("list"); el.setAttribute("autocomplete", "off"); }
+  if (el.dataset.pp) ppOpen(el);
+});
+document.addEventListener("input", e => { if (e.target === PP.el) ppRender(); else if (e.target.dataset && e.target.dataset.pp) ppOpen(e.target); });
+document.addEventListener("click", e => { const el = e.target; if (el instanceof HTMLInputElement && el.dataset.pp && el !== PP.el) ppOpen(el); });
+document.addEventListener("keydown", e => {
+  if (!PP.el || e.target !== PP.el || PP.box.style.display === "none") return;
+  if (e.key === "ArrowDown") { e.preventDefault(); ppMark(1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); ppMark(-1); }
+  else if (e.key === "Enter" && PP.i >= 0) { e.preventDefault(); e.stopPropagation(); ppPick(PP.i); }
+  else if (e.key === "Escape") { e.stopPropagation(); ppClose(); }
+}, true);
+document.addEventListener("focusout", e => { if (e.target === PP.el) setTimeout(() => { if (PP.el && document.activeElement !== PP.el) ppClose(); }, 120); });
+window.addEventListener("resize", ppClose);
+document.addEventListener("scroll", e => { if (PP.el && !(PP.box && PP.box.contains(e.target))) ppPlace(); }, true);
 function partyListsHTML() {
   const P = allParties();
   return `<datalist id="partyNames">${P.map(p => `<option value="${esc(p.name)}">${esc(p.tax || "")}</option>`).join("")}</datalist>
@@ -3941,7 +4017,8 @@ function qLassoBind(strip) {
       e.preventDefault();
       if (!box) { box = document.createElement("div"); box.className = "qlasso"; document.body.appendChild(box); }
       const l = Math.min(x0, e.clientX), tp = Math.min(y0, e.clientY), w = Math.abs(e.clientX - x0), h = Math.abs(e.clientY - y0);
-      Object.assign(box.style, {left: l + "px", top: tp + "px", width: w + "px", height: h + "px"});
+      const zz = bodyZoom();
+      Object.assign(box.style, {left: l / zz + "px", top: tp / zz + "px", width: w / zz + "px", height: h / zz + "px"});
       hit = new Set(base);
       const live = $("qStrip");
       (live || strip).querySelectorAll(".qth").forEach(it => { const b = it.getBoundingClientRect();

@@ -2040,3 +2040,5 @@ Object.assign(T.pt, {in_folder_of: "Guardado na pasta: {r}"});
 Object.assign(T.en, {in_folder_of: "Kept in the folder: {r}"});
 Object.assign(T.pt, {to_party_opt: "Sem processo: pasta de quem é"});
 Object.assign(T.en, {to_party_opt: "No process: the owner's folder"});
+Object.assign(T.pt, {pp_company: "Fornecedor / cliente"});
+Object.assign(T.en, {pp_company: "Supplier / client"});
