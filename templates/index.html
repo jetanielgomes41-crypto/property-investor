@@ -368,11 +368,12 @@ body.qfocus .qmain{grid-template-columns:minmax(0,1fr) 460px}
 #modalBox.wide{max-width:980px;width:94vw}
 .tsearch{position:relative}
 .tsearch input{font-size:15px;padding:10px 12px}
+.hintx{display:flex;gap:10px;align-items:flex-start;margin:4px 0 12px;clear:both}.hintx span{flex:1}.hintx .btn{font-size:18px;line-height:1;padding:0 4px}
 .ppbox{position:fixed;z-index:200;background:#111;border:1px solid var(--shadow);border-radius:6px;overflow:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,.6)}
 .ppi{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 10px;cursor:pointer;font-size:13px;border-bottom:1px solid #1d1d1d}
 .ppi b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ppi span{color:var(--glacier);font-size:12px}.ppi em{font-style:normal;font-size:11px;color:var(--shadow);text-transform:uppercase}
 .ppi:hover,.ppi.on{background:#2a0000}
-input[list="partyNames"],input[list="partyTaxes"],input[data-pp]{padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+input[list],input[data-pp]{padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
 .tsug{position:absolute;left:0;right:0;top:100%;z-index:5;background:#111;border:1px solid var(--shadow);border-radius:0 0 6px 6px;max-height:300px;overflow:auto}
 .tsug .ts{padding:8px 12px;cursor:pointer}
 .tsug .ts.on,.tsug .ts:hover{background:#2a0000}
@@ -1931,6 +1932,12 @@ function allParties() {
    so each box does what it did when a name was typed (the NIF fills from the name, the name from the NIF). */
 const PP = {el: null, box: null, items: [], i: -1, t: null};
 function ppEntries() {
+  const src = PP.el && PP.el.dataset.pp || "";
+  if (src.startsWith("dl:")) {           // any other suggestion list (categories, portals, ...): the options of its datalist
+    const dl = document.getElementById(src.slice(3)), seen = new Set();
+    return dl ? [...dl.querySelectorAll("option")].map(o => ({name: o.value, tax: o.label && o.label !== o.value ? o.label : "", plain: true}))
+      .filter(o => o.name && !seen.has(o.name) && seen.add(o.name)) : [];
+  }
   const ppl = S.people_brief || [];
   return allParties().map(p => ({name: p.name, tax: p.tax || "",
     person: ppl.some(x => (p.tax && x.tax && normTax(x.tax) === normTax(p.tax)) || plainTxt(x.name) === plainTxt(p.name))}));
@@ -1938,22 +1945,27 @@ function ppEntries() {
 function ppOpen(el) {
   if (!PP.box) { PP.box = document.createElement("div"); PP.box.className = "ppbox"; document.body.appendChild(PP.box);
     PP.box.addEventListener("mousedown", e => { e.preventDefault(); const it = e.target.closest(".ppi"); if (it) ppPick(+it.dataset.i); }); }
-  PP.el = el; ppRender();
+  PP.el = el; PP.typed = false; ppRender();
   if (!PP.loop) { PP.loop = true; const tick = () => { if (!PP.el) { PP.loop = false; return; } ppPlace(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
 }
 function ppRender() {
   const el = PP.el; if (!el || !document.body.contains(el)) { ppClose(); return; }
   const raw = el.value.trim(), q = plainTxt(raw), qd = raw.replace(/\D/g, "");
   let L = ppEntries();
-  if (q) L = L.filter(p => plainTxt(p.name).includes(q) || (qd.length >= 2 && normTax(p.tax).includes(qd)));
-  L.sort((a, b) => ((plainTxt(b.name).startsWith(q) || normTax(b.tax).startsWith(qd || "~")) - (plainTxt(a.name).startsWith(q) || normTax(a.tax).startsWith(qd || "~"))) || a.name.localeCompare(b.name));
-  PP.items = L.slice(0, 80); PP.i = -1;
+  /* just opened: the whole list, what the box holds first; once typing, only what matches */
+  if (q && PP.typed) L = L.filter(p => plainTxt(p.name).includes(q) || (qd.length >= 2 && normTax(p.tax).includes(qd)));
+  if (L.length && L[0].plain) { L.sort((a, b) => (plainTxt(b.name).startsWith(q) - plainTxt(a.name).startsWith(q)) || a.name.localeCompare(b.name));
+    if (PP.typed && L.length === 1 && L[0].name === raw) L = []; }       // the box already holds the only match
+  else L.sort((a, b) => ((plainTxt(b.name).startsWith(q) || normTax(b.tax).startsWith(qd || "~")) - (plainTxt(a.name).startsWith(q) || normTax(a.tax).startsWith(qd || "~"))) || a.name.localeCompare(b.name));
+  PP.items = L.slice(0, 1000); PP.i = -1;            /* all of them: the list scrolls */
   if (!PP.items.length) { PP.box.style.display = "none"; return; }
-  PP.box.innerHTML = PP.items.map((p, i) => `<div class="ppi" data-i="${i}"><b>${esc(p.name)}</b><span>${esc(p.tax)}</span><em>${t(p.person ? "role_person" : "pp_company")}</em></div>`).join("");
+  PP.box.innerHTML = PP.items.map((p, i) => (p.plain ? `<div class="ppi" data-i="${i}"><b>${esc(p.name)}</b><span>${esc(p.tax)}</span></div>` : `<div class="ppi" data-i="${i}"><b>${esc(p.name)}</b><span>${esc(p.tax)}</span><em>${t(p.person ? "role_person" : "pp_company")}</em></div>`)).join("");
   PP.box.style.display = "block";
   ppPlace();
 }
 /* the screen size setting zooms the page: a box placed by screen position is drawn at that position times the zoom */
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function bodyZoom() { return parseFloat(document.body.style.zoom) || 1; }
 function ppPlace() {
   const el = PP.el; if (!el || !PP.box || PP.box.style.display === "none") return;
@@ -1974,18 +1986,23 @@ function ppPick(i) {
   const p = PP.items[i], el = PP.el; if (!p || !el) return;
   el.value = el.dataset.pp === "tax" ? (p.tax || p.name) : p.name;
   ppClose();
-  el.dispatchEvent(new Event("change", {bubbles: true}));
+  PP.mute = true;
+  try { el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true})); } finally { PP.mute = false; }
+  ppClose();
 }
-function ppClose() { if (PP.box) PP.box.style.display = "none"; PP.items = []; PP.i = -1; PP.el = null; }
+function ppClose() { if (PP.box) { PP.box.style.display = "none"; PP.box.innerHTML = ""; } PP.items = []; PP.i = -1; PP.el = null; }
 document.addEventListener("focusin", e => {
   const el = e.target;
   if (!(el instanceof HTMLInputElement)) return;
   const l = el.getAttribute("list");
+  /* every suggestion list goes through this picker: the browser's own list draws in the wrong place when the screen size
+     setting zooms the page, and a click on it is lost when the form redraws */
   if (l === "partyNames" || l === "partyTaxes") { el.dataset.pp = l === "partyTaxes" ? "tax" : "name"; el.removeAttribute("list"); el.setAttribute("autocomplete", "off"); }
+  else if (l) { el.dataset.pp = "dl:" + l; el.removeAttribute("list"); el.setAttribute("autocomplete", "off"); }
   if (el.dataset.pp) ppOpen(el);
 });
-document.addEventListener("input", e => { if (e.target === PP.el) ppRender(); else if (e.target.dataset && e.target.dataset.pp) ppOpen(e.target); });
-document.addEventListener("click", e => { const el = e.target; if (el instanceof HTMLInputElement && el.dataset.pp && el !== PP.el) ppOpen(el); });
+document.addEventListener("input", e => { if (PP.mute) return; if (e.target === PP.el) { PP.typed = true; ppRender(); } else if (e.target.dataset && e.target.dataset.pp) { ppOpen(e.target); PP.typed = true; ppRender(); } });
+document.addEventListener("click", e => { const el = e.target; if (el instanceof HTMLInputElement && el.dataset.pp && el !== PP.el && document.activeElement === el) ppOpen(el); });
 document.addEventListener("keydown", e => {
   if (!PP.el || e.target !== PP.el || PP.box.style.display === "none") return;
   if (e.key === "ArrowDown") { e.preventDefault(); ppMark(1); }
@@ -3450,6 +3467,8 @@ function qTargets() { return qSel.size > 1 ? [...qSel].filter(fn => rows[fn]) : 
 let qShownCur = null;
 function renderQueue() {
   const keepL = $("qStrip") ? [$("qStrip").scrollTop, $("qStrip").scrollLeft] : null;
+  const oldPv = $("qPv") && $("qPv").dataset.key ? $("qPv") : null;     // the page as it is shown (zoom, scroll), kept when it is the same file
+  const oldPos = oldPv && oldPv.querySelector(".pages") ? [oldPv.querySelector(".pages").scrollLeft, oldPv.querySelector(".pages").scrollTop] : null;
   const keepF = document.querySelector("#queuePage .qform") ? document.querySelector("#queuePage .qform").scrollTop : 0;
   const all = queueFiles(""), files = queueFiles(qFilter);
   if (qFilter && !files.length && all.length) { qFilter = ""; return renderQueue(); }
@@ -3519,9 +3538,6 @@ function renderQueue() {
           ${r && r.item.reading ? `<div class="notice">${t("reading_one")}</div>` : ""}${guess ? `<div class="muted small">${esc(guess)}</div>` : ""}
           ${r && r.status === "duplicate" ? `<div class="notice same">${t("already_filed")}</div>` : ""}${r && r.status === "error" ? `<div class="notice">${esc(r.msg || "")}</div>` : ""}
             ${qGroupBarHTML()}
-            ${(() => { if (!r || r.item.reading || many || qGroupBack) return ""; const g = qGroups(files).find(x => x.files.includes(qCur)); if (!g) return "";
-              return `<div class="notice same" style="margin:6px 0 4px"><b>${esc(t("q_same_here").replace("{n}", g.files.length - 1).replace("{p}", g.name))}</b>
-                <div class="actions" style="margin-top:8px"><button class="btn small" id="qgThis">${t("q_same_sel2").replace("{n}", g.files.length)}</button></div></div>`; })()}
             ${qHint && qHint.fn === qCur && qHint.files.length ? `<div class="notice same" style="margin:6px 0 4px"><b>${esc(t("q_hint").replace("{n}", qHint.files.length).replace("{p}", qHint.name || qHint.tax))}</b>
               <div class="actions" style="margin-top:8px;flex-wrap:wrap"><button class="btn small" id="qhApply">${t("q_hint_apply").replace("{n}", qHint.files.length)}</button>
               <button class="btn ghost small" id="qhSee">${t("q_hint_see")}</button><button class="btn link" id="qhNo">${t("q_hint_no")}</button></div></div>` : ""}
@@ -3558,7 +3574,7 @@ function renderQueue() {
         ${isInv && !many && dt === "comprovativo" ? `<div class="qtypes" style="margin-top:10px"><button class="${f.pay_dir !== "in" ? "on" : ""}" data-pd="out">${t("pay_out")}</button>
             <button class="${f.pay_dir === "in" ? "on" : ""}" data-pd="in">${t("pay_in")}</button></div>
           <div class="grid2" style="margin-top:10px">
-            <div><label>${t(f.pay_dir === "in" ? "pay_from" : "pay_to")} *</label><input type="text" id="qSup" list="partyNames" autocomplete="off" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}" placeholder="${esc(t("pay_who_ph"))}"></div>
+            <div><label>${t(f.pay_dir === "in" ? "pay_from" : "pay_to")} *${qRelLink(f)}</label><input type="text" id="qSup" list="partyNames" autocomplete="off" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}" placeholder="${esc(t("pay_who_ph"))}"></div>
             <div><label>NIF</label><input type="text" id="qTax" list="partyTaxes" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
             <div><label>${t("col_date")}</label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
             <div><label>${t("pay_amount")} (€) *</label><input type="text" id="qAmt" class="${num(f.total) ? "" : "warn"}" value="${esc(f.total || "")}"></div>
@@ -3567,7 +3583,7 @@ function renderQueue() {
           <label>${t("pay_invoice")}</label><select id="qPays"><option value="">${t("pay_invoice_none")}</option></select>
           <div class="muted small" id="qPaysHelp">${t("pay_help")}</div>` : ""}
         ${isInv && !many && dt !== "comprovativo" ? `<div class="grid2" style="margin-top:10px">
-            <div><label>${t(dtInv === "despesa" ? "exp_supplier" : "inv_client")} *</label><input type="text" id="qSup" list="partyNames" autocomplete="off" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}"></div>
+            <div><label>${t(dtInv === "despesa" ? "exp_supplier" : "inv_client")} *${qRelLink(f)}</label><input type="text" id="qSup" list="partyNames" autocomplete="off" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}"></div>
             <div><label>NIF</label><input type="text" id="qTax" list="partyTaxes" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
             <div><label>${t("inv_number")}</label><input type="text" id="qNum" value="${esc(f.number || "")}"></div>
             <div><label>${t("col_date")}</label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
@@ -3601,8 +3617,17 @@ function renderQueue() {
     ${qView === "strip" ? `<div class="qstrip" id="qStrip">${qItems}</div>` : ""}`;
   partyLists();
   if (!many && qCur && rows[qCur]) {
-    showPages($("qPv"), "file=" + encodeURIComponent(qCur), "/preview/inbox/" + encodeURIComponent(qCur) + "?m=" + encodeURIComponent(rows[qCur].item.modified));
-    qz = 1; qZoomBind();
+    const key = qCur + "|" + rows[qCur].item.modified;
+    if (oldPv && oldPv.dataset.key === key && $("qPv")) {
+      // same document: the preview is put back as it was, so a zoom or a scroll is not lost when a field is edited
+      $("qPv").replaceWith(oldPv);
+      const sc = oldPv.querySelector(".pages");
+      if (sc && oldPos) { sc.scrollLeft = oldPos[0]; sc.scrollTop = oldPos[1]; }
+    } else {
+      showPages($("qPv"), "file=" + encodeURIComponent(qCur), "/preview/inbox/" + encodeURIComponent(qCur) + "?m=" + encodeURIComponent(rows[qCur].item.modified));
+      $("qPv").dataset.key = key;
+      qz = 1; qZoomBind();
+    }
   }
   $("qFilter").onchange = e => { qFilter = e.target.value; qSel = new Set(); qCur = null; renderQueue(); };
   if ($("qProp")) $("qProp").onchange = async e => {
@@ -3641,7 +3666,10 @@ function renderQueue() {
   });
   if ($("qRole")) $("qRole").onchange = e => { tg.forEach(fn => { rows[fn].f.party_role = e.target.value; rows[fn].f.role_set = true; }); draftSoon(); };
   $("queuePage").querySelectorAll("[data-pd]").forEach(b => b.onclick = () => { f.pay_dir = b.dataset.pd; f.pays_id = null; renderQueue(); draftSoon(); });
-  if ($("qPays")) { qPaysFill(f); $("qPays").onchange = e => { f.pays_id = +e.target.value || null; f.pays_auto = false; draftSoon(); }; }
+  if ($("qPays")) { qPaysFill(f); $("qPays").onchange = e => { f.pays_id = +e.target.value || null; f.pays_auto = false;
+    const d = (window._qPaysList || []).find(x => x.id === f.pays_id);
+    if (d && !(f.party_short || "").trim()) { f.party_short = f.party_name = d.party_name || ""; f.party_tax = f.party_tax || d.party_tax || ""; recheck(r); renderQueue(); }
+    draftSoon(); }; }
   bindF0("qNote", e => { f.note = e.target.value.trim(); });
   if ($("qPaid")) $("qPaid").onchange = e => { f.paid = e.target.checked; draftSoon(); };
   // the form for several invoices: what is typed goes to all of them; an empty field changes nothing
@@ -3695,7 +3723,6 @@ function renderQueue() {
   if ($("qhNo")) $("qhNo").onclick = () => { qHintNo.add(qHint.fn + "|" + (qHint.name || qHint.tax)); qHint = null; renderQueue(); };
   document.querySelectorAll(".qgchip").forEach(b => b.onclick = () => { const g = qGroups(files).find(x => x.key === b.dataset.k); if (g) { qSel = new Set(g.files); qCur = g.files[0]; renderQueue(); } });
   if ($("qgDups")) $("qgDups").onclick = async () => { qSel = new Set(); await discardRows(qDupFiles(files)); renderQueue(); };
-  if ($("qgThis")) $("qgThis").onclick = () => { const g = qGroups(files).find(x => x.files.includes(qCur)); if (g) { qSel = new Set(g.files); renderQueue(); } };
   if ($("qgReady")) $("qgReady").onclick = async () => { const rd = qReadyFiles(files);
     if (!rd.length || !await confirmBox(t("q_ready_q").replace("{n}", rd.length), t("q_ready_all").replace("{n}", rd.length))) return;
     qSel = new Set(); await fileRows(rd, false); renderQueue(); };
@@ -3858,18 +3885,26 @@ function qPeek(fn) {
 async function qPaysFill(f) {
   const sel = $("qPays"); if (!sel) return;
   const who = (f.party_tax || "").trim() || (f.party_short || "").trim();
-  if (!who) return;
-  let list = [];
-  try { list = (await api("/api/invoices?q=" + encodeURIComponent(who))).invoices; } catch (e) { return; }
   const kind = f.pay_dir === "in" ? "income" : "expense", amt = num(f.total);
-  list = list.filter(d => !d.is_payment && d.kind === kind).sort((a, b) => (+a.paid - +b.paid) || (b.doc_date || "").localeCompare(a.doc_date || ""));
+  let same = [], mine = [];
+  try {
+    if (amt) same = (await api(`/api/invoices/for-payment?amount=${amt}&kind=${kind}&tax=${encodeURIComponent(f.party_tax || "")}&name=${encodeURIComponent(f.party_short || "")}`)).invoices;
+    if (who) mine = (await api("/api/invoices?q=" + encodeURIComponent(who))).invoices.filter(d => !d.is_payment && d.kind === kind);
+  } catch (e) { return; }
+  // the same amount first (this supplier's, then anyone's), then this supplier's other invoices
+  const seen = new Set(), list = [];
+  [...same.filter(d => d.same_party), ...same.filter(d => !d.same_party), ...mine.sort((a, b) => (+a.paid - +b.paid) || (b.doc_date || "").localeCompare(a.doc_date || ""))]
+    .forEach(d => { if (!seen.has(d.id)) { seen.add(d.id); list.push(d); } });
   if (!f.pays_id && f.pays_auto !== false && amt) {
-    const same = list.filter(d => !+d.paid && d.amount != null && Math.abs(Math.abs(d.amount) - amt) < 0.005);
-    if (same.length === 1) { f.pays_id = same[0].id; f.pays_auto = true; draftSoon(); }
+    const s1 = same.filter(d => d.same_party), pick = s1.length === 1 ? s1[0] : same.length === 1 ? same[0] : null;
+    if (pick) { f.pays_id = pick.id; f.pays_auto = true; draftSoon(); }
   }
   if (!$("qPays")) return;
-  sel.innerHTML = `<option value="">${t("pay_invoice_none")}</option>` + list.slice(0, 80).map(d => `<option value="${d.id}" ${+f.pays_id === d.id ? "selected" : ""}>${esc([d.number || "?", fmtD(d.doc_date), d.amount != null ? fmtMoney(Math.abs(d.amount)) + " €" : "", +d.paid ? "(" + t("paid") + ")" : ""].filter(Boolean).join(" | "))}</option>`).join("");
-  if (f.pays_auto && f.pays_id && $("qPaysHelp")) $("qPaysHelp").textContent = t("pay_auto");
+  const amtOf = d => d.amount != null ? Math.abs(d.amount) : num(d.total);
+  sel.innerHTML = `<option value="">${t("pay_invoice_none")}</option>` + list.slice(0, 120).map(d => `<option value="${d.id}" ${+f.pays_id === d.id ? "selected" : ""}>${esc([d.party_name || "?", d.number || "", fmtD(d.doc_date), amtOf(d) ? fmtMoney(amtOf(d)) + " €" : "", +d.paid ? "(" + t("paid") + ")" : ""].filter(Boolean).join(" | "))}</option>`).join("");
+  window._qPaysList = list;
+  const h = $("qPaysHelp");
+  if (h) h.textContent = f.pays_auto && f.pays_id ? t("pay_auto") : amt && !same.length ? t("pay_none_amount") : t("pay_help");
 }
 function qReady(fn) { const x = rows[fn]; return x && !x.item.reading && !x.need.filter(n => n !== "dup").length && x.status !== "duplicate" && x.status !== "error"; }
 function qReadyFiles(files) { return files.filter(qReady); }
@@ -4407,6 +4442,7 @@ function renderPartyDocInfo() {
       <button class="btn ghost small" onclick="docAct('reveal')">${t("show_folder")}</button>
       <button class="btn ghost small" onclick="saveCopy()">${t("save_copy")}</button>
       <button class="btn ghost small" onclick="partyDocEdit()">${t("edit")}</button>
+      <button class="btn ghost small" onclick="relatedOpen(curDoc.party_tax || '', curDoc.party_name || '')">${t("rel_all_of")}</button>
       <button class="btn ghost small" onclick="removeDoc()">${t("remove")}</button></div>`;
 }
 function partyDocEdit() {
@@ -4976,10 +5012,10 @@ async function renderInvoices() {
   const chkOpt = (k, label) => `<option value="${k}" ${IV.chk === k ? "selected" : ""}>${label} (${cnt[k]})</option>`;
   $("invoicesPage").innerHTML = `<div class="card"><div class="chead"><h2>${t("invoices")} <span class="muted">${list.length}</span></h2>
       <span><button class="btn" onclick="addDocsAs(null, 'despesa')">+ ${t("inv_add")}</button>
-      <button class="btn ghost" onclick="ivExcel(false)" ${list.length ? "" : "disabled"}>${t("inv_excel")}</button>
+      <button class="btn ghost" onclick="ivExcel(${picked.size > 0})" title="${esc(t("inv_excel_h"))}" ${list.length ? "" : "disabled"}>${t("inv_excel")}${picked.size ? " (" + picked.size + ")" : ""}</button>
       <button class="btn ghost" onclick="show('export')">${t("inv_to_accountant")}</button>
       <button class="btn ghost" onclick="iaOpen()">${t("ia_import")}</button></span></div>
-    <p class="muted small" style="margin:-6px 0 10px">${t("inv_intro")}</p>
+    ${lsGet("pi_hide_inv_intro") ? "" : `<div class="hintx muted small" id="ivIntro"><span>${t("inv_intro")}</span><button class="btn link small" title="${esc(t("close"))}" onclick="lsSet('pi_hide_inv_intro', '1'); $('ivIntro').remove()">&times;</button></div>`}
     <div class="filters" style="margin-bottom:10px">
       <select id="ivY" style="width:auto"><option value="any" ${IV.year === "any" ? "selected" : ""}>${t("inv_any_year")}</option>${yearOpts(IV.year)}</select>
       <select id="ivM" style="width:auto" ${IV.year === "any" ? "disabled" : ""}>${periodOpts(IV.month)}</select>
@@ -4999,11 +5035,10 @@ async function renderInvoices() {
       ${picked.size ? `<b>${t("inv_picked_n").replace("{n}", picked.size)}</b>
         <button class="btn small ${IV.only ? "" : "ghost"}" onclick="IV.only = !IV.only; renderInvoices()">${t(IV.only ? "inv_show_all" : "inv_show_picked")}</button>
         <button class="btn small ghost" onclick="ivBulk()">${t("inv_bulk")}</button>
-        <button class="btn small ghost" onclick="ivExcel(true)">${t("inv_excel")}</button>
         <button class="btn small" onclick="ivZip()">${t("inv_zip")}</button>
         <button class="btn link" onclick="ivClear()">${t("inv_clear")}</button>` : `<span class="muted small">${t("inv_pick_help")}</span>`}
       <span style="flex:1"></span>
-      <button class="btn ghost small" onclick="reqOpen()">${t("req_open")}</button></div>
+      ${IV.req ? "" : `<button class="btn ghost small" onclick="reqOpen()">${t("req_open")}</button>`}</div>
     <div class="money"><div><label>${t("income")}</label><b>${fmtMoney(T.income) || "0,00"} €</b></div><div><label>${t("expense")}</label><b>${fmtMoney(T.expense) || "0,00"} €</b></div>
       <div><label>${t("exp_result")}</label><b class="${T.income - T.expense < 0 ? "neg" : ""}">${fmtMoney(T.income - T.expense) || "0,00"} €</b></div>
       <div><label>${t("rp_vat_due")}</label><b>${fmtMoney(T.vat_out - T.vat_in) || "0,00"} €</b></div></div>
@@ -5112,19 +5147,13 @@ async function renderParties() {
     <div class="filters" style="padding:0 0 12px;border:0"><input type="text" id="paQ" value="${esc(PQ)}" placeholder="${esc(t("pa_search"))}"></div>
     ${shown.length ? `<table class="list"><thead><tr><th>${t("pa_name")}</th><th>NIF</th><th>${t("pa_legal")}</th><th style="text-align:right">${t("invoices")}</th>
       <th style="text-align:right">${t("inv_total")}</th><th>${t("pa_last")}</th><th></th></tr></thead><tbody>
-      ${shown.map(x => `<tr class="r" onclick="partyEdit('${esc(x.key)}')"><td class="wrap"><b>${esc(x.name || "-")}</b>${(x.other_names || []).length ? `<div class="muted small">${t("pa_also")}: ${esc(x.other_names.join(", "))}</div>` : ""}</td>
+      ${shown.map(x => `<tr class="r" onclick="relatedOpen('${esc(x.tax || "")}', '${esc((x.name || "").replace(/'/g, " "))}')"><td class="wrap"><b>${esc(x.name || "-")}</b>${(x.other_names || []).length ? `<div class="muted small">${t("pa_also")}: ${esc(x.other_names.join(", "))}</div>` : ""}</td>
         <td class="small">${esc(x.tax || "")}</td><td class="small wrap">${esc(x.legal || "")}</td><td class="num">${x.count}</td>
         <td class="num">${x.count ? fmtMoney(x.total) + " €" : ""}</td><td class="small">${esc(fmtD(x.last || ""))}</td>
-        <td style="white-space:nowrap">${x.count ? `<button class="btn link" onclick="event.stopPropagation(); partyInvoices('${esc(x.key)}')">${t("pa_see")}</button>` : ""}
-          <button class="btn link" onclick="event.stopPropagation(); partyEdit('${esc(x.key)}')">${t("edit")}</button></td></tr>`).join("")}</tbody></table>`
+        <td style="white-space:nowrap"><button class="btn link" onclick="event.stopPropagation(); partyEdit('${esc(x.key)}')">${t("edit")}</button></td></tr>`).join("")}</tbody></table>`
       : `<p class="muted small">${t("pa_none")}</p>`}
     <p class="muted small" style="margin-top:10px">${t("pa_help")}</p></div>`;
   $("paQ").oninput = e => { PQ = e.target.value; clearTimeout(window._paT); window._paT = setTimeout(() => { renderParties().then(() => { const el = $("paQ"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }); }, 250); };
-}
-function partyInvoices(key) {
-  const x = (window._parties || []).find(p => p.key === key); if (!x) return;
-  ivInit();
-  IV.year = "any"; IV.q = x.tax || x.name; IV.only = false; IV.cat = ""; IV.chk = ""; IV.limit = 200; show("invoices");
 }
 function partyEdit(key) {
   const x = (window._parties || []).find(p => p.key === key); if (!x) return;
@@ -5247,6 +5276,37 @@ function reqColsHTML(r) {
       ${Array.from({length: r.width}, (_, i) => `<option value="${i}" ${(r.colmap || {})[k] === i ? "selected" : ""}>${esc(head(i).slice(0, 40))}</option>`).join("")}</select></div>`).join("")}</div>
     <div class="actions"><button class="btn ghost small" id="rqRe">${t("req_reread")}</button><span class="status bad" id="rqReErr"></span></div></details>`;
 }
+/* Everything about one supplier, client or person in one window: invoices, payment receipts, documents in their folder,
+   documents of the processes they are in, and filed documents whose text has their NIF. Opens from an invoice, a
+   document, a person and from the Entrada form. */
+function qRelLink(f) {
+  return (f.party_short || "").trim() || (f.party_tax || "").trim() ? ` <a href="#" class="small" style="float:right;font-weight:400" onclick="relatedOpen(rows[qCur].f.party_tax || '', rows[qCur].f.party_short || '');return false">${t("rel_all")}</a>` : "";
+}
+async function relatedOpen(tax, name) {
+  let r; try { r = await api(`/api/related?tax=${encodeURIComponent(tax || "")}&name=${encodeURIComponent(name || "")}`); } catch (e) { fail(e); return; }
+  const docs = r.docs, groups = [["invoice", t("rel_invoices")], ["payment", t("rel_payments")], ["partydoc", t("rel_folder")], ["other", t("rel_process")]];
+  const grp = d => d.family === "invoice" || d.family === "payment" || d.family === "partydoc" ? d.family : "other";
+  const inv = docs.filter(d => d.family === "invoice"), sum = k => inv.filter(d => d.kind === k).reduce((a, d) => a + (Math.abs(d.amount) || 0), 0);
+  const unpaid = inv.filter(d => !+d.paid);
+  const row = d => `<tr class="r" data-id="${d.id}"><td class="small">${esc(fmtD(d.doc_date))}</td>
+    <td>${d.family === "invoice" || d.family === "payment" ? `<span class="kdot ${d.kind}"></span>` : ""}${esc(d.family === "invoice" ? t(d.kind) : d.family === "payment" ? t("pay_tag") : propTypeName(d.doc_type))}</td>
+    <td class="wrap">${esc(d.number || "")}${d.pays_id && docs.find(x => x.id === d.pays_id) ? ` <span class="muted small">&rarr; ${esc(docs.find(x => x.id === d.pays_id).number || t("rel_invoices"))}</span>` : ""}${d.prop_ref ? ` <b>${esc(d.prop_ref)}</b>` : ""}${d.why === "text" ? ` <span class="muted small">${t("rel_by_text")}</span>` : ""}</td>
+    <td style="text-align:right">${d.amount ? fmtMoney(Math.abs(d.amount)) + " €" : ""}</td>
+    <td class="small">${d.family === "invoice" ? (+d.paid ? "✓ " + t("paid") : `<span style="color:var(--red)">${t("rel_unpaid")}</span>`) : ""}</td></tr>`;
+  modal(`<h2>${t("rel_title").replace("{n}", esc(name || tax))}</h2>
+    <div class="muted small">${[tax ? "NIF " + esc(tax) : "", t("rel_count").replace("{n}", docs.length),
+      sum("expense") ? t("expense") + " " + fmtMoney(sum("expense")) + " €" : "", sum("income") ? t("income") + " " + fmtMoney(sum("income")) + " €" : "",
+      unpaid.length ? `<span style="color:var(--red)">${t("rel_unpaid_n").replace("{n}", unpaid.length)}</span>` : ""].filter(Boolean).join("  |  ")}</div>
+    ${r.processes.length ? `<div class="small" style="margin-top:6px">${t("processes")}: ${r.processes.map(p => `<a href="#" onclick="closeModal();openProc(${p.id});return false">${esc(p.ref)}</a>`).join(", ")}</div>` : ""}
+    <div id="relBody" style="max-height:60vh;overflow:auto;margin-top:10px">${docs.length ? groups.map(([g, lab]) => { const l = docs.filter(d => grp(d) === g);
+      return l.length ? `<h3 style="margin:10px 0 4px">${lab} <span class="muted">${l.length}</span></h3><table><tbody>${l.map(row).join("")}</tbody></table>` : ""; }).join("")
+      : `<p class="muted">${t("rel_none")}</p>`}</div>
+    <p class="muted small">${t("rel_help")}</p>
+    <div class="actions"><button class="btn ghost" id="relZip" ${docs.length ? "" : "disabled"}>${t("rel_zip")}</button>${inv.length ? `<button class="btn ghost" id="relInv">${t("rel_in_invoices")}</button>` : ""}<span style="flex:1"></span><button class="btn" onclick="closeModal()">${t("close")}</button></div>`);
+  $("relBody").querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => { closeModal(); previewDoc(+tr.dataset.id, docs); });
+  $("relZip").onclick = () => zipDocs(docs.map(d => d.id), name || tax);
+  if ($("relInv")) $("relInv").onclick = () => { closeModal(); ivInit(); Object.assign(IV, {year: "any", q: tax || name, only: false, cat: "", chk: "", limit: 200}); show("invoices"); };
+}
 function invEdit(id) {
   const d = (window._ivList || []).find(x => x.id === id); if (!d) return;
   const cats = Array.from(new Set([...(S.categories || []), ...Object.values((S.exp_cat_names || {})[L] || (S.exp_cat_names || {}).en || {})])).filter(Boolean);
@@ -5259,12 +5319,28 @@ function invEdit(id) {
       <div><label>${t("inv_total")} (€)</label><input type="text" id="ie_a" value="${esc(d.total || "")}"></div><div><label>${t("inv_vat")} (€)</label><input type="text" id="ie_v" value="${esc(d.vat || "")}"></div></div>
     <label>${t("process")}</label><select id="ie_pr"><option value="">${t("inv_no_proc")}</option>${propOptions(d.property_id, false)}</select>
     <label>${t("note")}</label><input type="text" id="ie_no" value="${esc(d.note || "")}">
-    <label class="check" style="margin-top:8px"><input type="checkbox" id="ie_pd" ${+d.paid ? "checked" : ""}> ${t("paid")}</label>
+    ${d.is_payment ? `<label>${t("pay_invoice")}</label><select id="ie_pays"><option value="">${t("pay_invoice_none")}</option></select>
+      <div class="muted small" id="ie_pays_h"></div>` : `<label class="check" style="margin-top:8px"><input type="checkbox" id="ie_pd" ${+d.paid ? "checked" : ""}> ${t("paid")}</label>
+      ${d.proof_id ? `<div class="small" style="margin-top:4px">${t("pay_has_proof")} <button class="btn link small" onclick="previewDoc(${d.proof_id})">${t("pay_see_proof")}</button></div>` : ""}`}
     <p class="muted small">${t("inv_edit_help")}</p>
     <div class="actions"><button class="btn" id="ie_ok">${t("save")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button>
-      <button class="btn ghost" id="ie_view">${t("inv_view_file")}</button><button class="btn ghost" onclick="api('/api/open', {doc: ${id}, reveal: true}).catch(fail)">${t("show_in_folder")}</button><span style="flex:1"></span>
+      <button class="btn ghost" id="ie_view">${t("inv_view_file")}</button>${d.party_name || d.party_tax ? `<button class="btn ghost" id="ie_rel">${t("rel_all_of")}</button>` : ""}<button class="btn ghost" onclick="api('/api/open', {doc: ${id}, reveal: true}).catch(fail)">${t("show_in_folder")}</button><span style="flex:1"></span>
       <button class="btn link" id="ie_rm" style="color:var(--red)">${t("remove")}</button><span class="status bad" id="ie_err"></span></div>`);
   $("ie_view").onclick = () => { closeModal(); previewDoc(id, window._ivShown && window._ivShown.find(x => x.id === id) ? window._ivShown : [d]); };
+  if ($("ie_rel")) $("ie_rel").onclick = () => relatedOpen(d.party_tax || "", d.party_name || "");
+  if ($("ie_pays")) (async () => {   // which invoice this receipt pays: the same amount first, then the same supplier's
+    const amt = Math.abs(d.amount != null ? d.amount : num(d.total)), kind = d.kind === "income" ? "income" : "expense";
+    let same = [], mine = [];
+    try { if (amt) same = (await api(`/api/invoices/for-payment?amount=${amt}&kind=${kind}&tax=${encodeURIComponent(d.party_tax || "")}&name=${encodeURIComponent(d.party_name || "")}`)).invoices;
+      if (d.party_tax || d.party_name) mine = (await api("/api/invoices?q=" + encodeURIComponent(d.party_tax || d.party_name))).invoices.filter(x => !x.is_payment && x.kind === kind); } catch (e) {}
+    const cur = d.pays_id ? (window._ivList || []).find(x => x.id === d.pays_id) : null;
+    const seen = new Set(), list = [];
+    [...(cur ? [cur] : []), ...same.filter(x => x.same_party), ...same.filter(x => !x.same_party), ...mine].forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); list.push(x); } });
+    const sel = $("ie_pays"); if (!sel) return;
+    sel.innerHTML = `<option value="">${t("pay_invoice_none")}</option>` + list.slice(0, 120).map(x => { const a2 = x.amount != null ? Math.abs(x.amount) : num(x.total);
+      return `<option value="${x.id}" ${x.id === d.pays_id ? "selected" : ""}>${esc([x.party_name || "?", x.number || "", fmtD(x.doc_date), a2 ? fmtMoney(a2) + " €" : "", +x.paid && x.id !== d.pays_id ? "(" + t("paid") + ")" : ""].filter(Boolean).join(" | "))}</option>`; }).join("");
+    $("ie_pays_h").textContent = d.pays_id ? "" : same.length ? t("pay_found_n").replace("{n}", same.length) : t("pay_help");
+  })();
   $("ie_rm").onclick = async () => {
     if (!await confirmBox(t("remove_q"), t("remove"))) return;
     try { await api("/api/docs/" + id + "/remove", {}); await api("/api/invoices/picked", {remove: [id]});
@@ -5280,7 +5356,8 @@ function invEdit(id) {
   $("ie_ok").onclick = async () => {
     try { await api("/api/invoices/" + id, {kind: $("ie_k").value, doc_date: parseD($("ie_d").value) || d.doc_date, party_name: $("ie_p").value.trim(), party_tax: $("ie_t").value.trim(),
       number: $("ie_n").value.trim(), category: $("ie_c").value.trim(), total: $("ie_a").value.trim(), vat: $("ie_v").value.trim(), property_id: +$("ie_pr").value || null,
-      note: $("ie_no").value.trim(), paid: $("ie_pd").checked});
+      note: $("ie_no").value.trim(), paid: $("ie_pd") ? $("ie_pd").checked : !!+d.paid});
+      if ($("ie_pays") && (+$("ie_pays").value || null) !== (d.pays_id || null)) await api("/api/invoices/link", {proof: id, invoice: +$("ie_pays").value || null});
       closeModal(); toast(t("saved")); await loadState(); renderInvoices(); } catch (e) { $("ie_err").textContent = t(e.message); }
   };
 }

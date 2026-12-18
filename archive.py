@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.6.1"
+APP_VERSION = "1.6.2"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -561,6 +561,37 @@ def photo_date(filename):
     return date.today().isoformat()
 
 
+def transfer_suggestion(sug, text, con):
+    """A payment or transfer receipt: who (the saved supplier, client or person when the bank's name matches one), the
+    amount, the direction (our company as the receiver means we received), and the unpaid invoice it pays."""
+    tr = readers.read_transfer(text)
+    own = [core._name_words(r[0]) for r in con.execute("SELECT name FROM companies") if r[0]]
+    is_own = lambda n: bool(n) and any(w and (w <= core._name_words(n) or core._name_words(n) <= w) for w in own)
+    if tr.get("to") and is_own(tr["to"]):
+        sug["pay_dir"], who = "in", tr.get("from") or ""
+    else:
+        sug["pay_dir"], who = "out", (tr.get("to") if not is_own(tr.get("to")) else "") or ""
+    if tr.get("amount"):
+        sug["total"] = str(tr["amount"]).replace(".", ",")
+    tax = re.sub(r"\D", "", sug.get("party_tax") or "")
+    known = core.match_party_name(con, who) if who else None
+    if known:
+        sug["party_name"] = sug["party_short"] = known["name"]
+        sug["party_tax"] = sug.get("party_tax") or known.get("tax") or ""
+    elif who:
+        sug["party_name"] = sug["party_short"] = who.title() if who.isupper() else who
+    amt = core._num(sug.get("total"))
+    if amt:
+        cands = core.invoices_for_payment(con, amt, sug.get("party_tax") or "", sug.get("party_short") or "", "income" if sug["pay_dir"] == "in" else "expense")
+        same = [d for d in cands if d["same_party"]]
+        pick = same[0] if len(same) == 1 else (cands[0] if len(cands) == 1 else None)
+        if pick:
+            sug["pays_id"], sug["pays_auto"] = pick["id"], True
+            if not sug.get("party_short"):          # nobody read: the invoice says who it was
+                sug["party_name"] = sug["party_short"] = pick["party_name"] or ""
+                sug["party_tax"] = sug.get("party_tax") or pick.get("party_tax") or ""
+
+
 def prop_suggestion(r, filename, sug, con):
     """Adds what a property document needs: invoice or property document, the kind of document, its property,
     its dates. The property is found from the matrix article, the land registry number, the reference or the address."""
@@ -632,6 +663,8 @@ def prop_suggestion(r, filename, sug, con):
                     sug["party_tax"] = sug.get("party_tax") or who.get("tax") or ""
         else:
             sug["party_name"] = sug["party_short"] = ""
+        if sug["doc_type"] == "comprovativo":
+            transfer_suggestion(sug, r.get("text") or "", con)
         sug["guessed"] = False
         # Sure enough to file without asking: the process is known for certain, and the kind of document is clear
         # (its title or file name says it, a photo, or an invoice with its tax QR code).
@@ -2547,6 +2580,31 @@ def invoices_zip_api():
     if b.get("clear", True):
         core.picked_set(clear=True)
     return jsonify(r)
+
+
+@app.route("/api/invoices/link", methods=["POST"])
+def invoices_link_api():
+    b = request.get_json(force=True) or {}
+    try:
+        return jsonify(core.link_payment(b.get("proof"), b.get("invoice")))
+    except ValueError as e:
+        return err(str(e))
+
+
+@app.route("/api/related")
+def related_api():
+    return jsonify(core.related_docs(request.args.get("tax") or "", request.args.get("name") or ""))
+
+
+@app.route("/api/invoices/for-payment")
+def invoices_for_payment_api():
+    """Unpaid invoices of this amount (same supplier or client first), for a payment receipt to say which one it pays."""
+    con = core.db()
+    try:
+        return jsonify(invoices=core.invoices_for_payment(con, request.args.get("amount"), request.args.get("tax") or "",
+                                                          request.args.get("name") or "", request.args.get("kind") or "expense"))
+    finally:
+        con.close()
 
 
 @app.route("/api/invoices/bulk", methods=["POST"])

@@ -4,6 +4,21 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.6.2
+Main: transfer receipts are read (who, how much, which way) and linked to the invoice they pay; "Ver tudo" shows everything of a supplier, client or person
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Transfer receipts: the program reads the beneficiary or payer name and the amount from the bank's receipt. When the company is the receiver it is marked "Recebemos". The name is matched to the saved supplier, client or person (bank names like "RUI CANALIZACOES UNIPESSOAL LDA" find "Rui Canalizacoes") and the NIF comes with it
+- The unpaid invoice with the same amount is picked as the one the receipt pays (that supplier's first). With no name on the receipt, a single unpaid invoice with that amount fills the supplier too. Typing the name or amount by hand does the same search
+- Filed receipts: Faturas > Editar dados now has "Paga a fatura" to link, change or remove the invoice it pays. Unlinking puts the invoice back to unpaid when no other receipt pays it. An invoice with a receipt shows "Tem comprovativo"
+- New "Tudo de..." window: invoices, receipts (with the invoice each pays), documents in their folder, documents of their processes and any filed document where the NIF appears, with totals, unpaid count, a zip export and "Abrir em Faturas". Opens by clicking a supplier or client in Fornecedores, from "Ver tudo" next to the supplier in Entrada, from an invoice's edit window and from a folder document
+- Fewer repeated buttons: Entrada no longer shows a second "same supplier" box inside the form (the chips above the list do it). Fornecedores: a click on a row opens "Tudo de...", "Ver faturas" is gone (it is "Abrir em Faturas" in that window) and "Editar" stays. Faturas: one Excel button (exports the ticked ones when some are ticked, otherwise the list on screen), and "Lista do contabilista" is hidden while a list is open (the bar has Ver and Fechar). A person's page already lists all their documents, so it has no extra "Ver tudo"
+- Accountant's list: the zip now holds one list only. With the accountant's list open it is the answer to that list: each invoice asked for with "Enviada" (and the file name in the zip) or "Em falta", the missing ones first, then the invoices sent that were not on the list. Without a list, it is the list of the invoices sent. No more second list in the zip and no extra copy next to it
+- Every Excel the program makes (lists of invoices, the accountant's answer, the export summary, reports) now looks like a clean document: no grid, a black header band, a thin line under each row, roomy rows, amounts aligned right, the company header on top
+- Fixed: every suggestion list (categories, portals, marital status and the rest) now uses the program's own list. The browser's list was drawn in the wrong place with the screen size setting and a click on it could be lost. Clicking a box shows the whole list with the current value first; typing filters it
+- Fixed: zooming a document in Entrada no longer resets when you click or type in a field of the form
+- Fixed: some saved suppliers, clients and people were missing from the lists (names only on expenses, contracts or folder documents, and lists longer than 30)
+- Fixed: the long explanation at the top of Faturas could sit over the buttons. It now has its own line and an x to hide it
+
 ## V1.6.1
 Main: choosing a supplier's, client's or person's folder is now two clear buttons at the top of the form
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

@@ -2044,3 +2044,21 @@ Object.assign(T.pt, {pp_company: "Fornecedor / cliente"});
 Object.assign(T.en, {pp_company: "Supplier / client"});
 Object.assign(T.pt, {q_dest: "Onde guardar", dest_proc: "Num processo", dest_party: "Na pasta de fornecedor, cliente ou pessoa"});
 Object.assign(T.en, {q_dest: "Where to keep it", dest_proc: "In a process", dest_party: "In a supplier's, client's or person's folder"});
+Object.assign(T.pt, {pay_none_amount: "Não há nenhuma fatura por pagar com este valor. Pode escolher outra da lista ou deixar só o comprovativo."});
+Object.assign(T.en, {pay_none_amount: "No unpaid invoice has this amount. Choose another from the list or keep the receipt alone."});
+Object.assign(T.pt, {rel_all: "Ver tudo", rel_all_of: "Tudo desta entidade", rel_title: "Tudo de {n}", rel_count: "{n} documentos", rel_invoices: "Faturas", rel_payments: "Comprovativos de pagamento",
+  rel_folder: "Na pasta da entidade", rel_process: "Nos processos e outros", rel_unpaid: "Por pagar", rel_unpaid_n: "{n} por pagar", rel_by_text: "(o NIF aparece no documento)",
+  rel_none: "Ainda não há nada arquivado desta entidade.", rel_zip: "Exportar tudo (zip)",
+  rel_help: "Junta as faturas e comprovativos com este NIF ou nome, os documentos da pasta da entidade, os dos processos onde entra e qualquer documento onde o NIF aparece. Clique numa linha para abrir.",
+  pay_has_proof: "Tem comprovativo de pagamento.", pay_found_n: "{n} fatura(s) por pagar com este valor. Escolha qual este comprovativo paga."});
+Object.assign(T.en, {rel_all: "See all", rel_all_of: "All of this party", rel_title: "All of {n}", rel_count: "{n} documents", rel_invoices: "Invoices", rel_payments: "Payment receipts",
+  rel_folder: "In their folder", rel_process: "In processes and other", rel_unpaid: "Unpaid", rel_unpaid_n: "{n} unpaid", rel_by_text: "(the NIF is in the document)",
+  rel_none: "Nothing filed for this party yet.", rel_zip: "Export all (zip)",
+  rel_help: "Brings together invoices and receipts with this NIF or name, the documents in their folder, those of the processes they are in and any document where the NIF appears. Click a row to open it.",
+  pay_has_proof: "Has a payment receipt.", pay_found_n: "{n} unpaid invoice(s) with this amount. Choose which one this receipt pays."});
+Object.assign(T.pt, {rel_in_invoices: "Abrir em Faturas", pa_help: "Os fornecedores e clientes vêm das faturas arquivadas. Clique num para ver tudo dele (faturas, comprovativos, documentos). Editar muda o nome que o programa usa nas faturas novas do mesmo NIF; mudar o NIF para o de outro fornecedor junta os dois."});
+Object.assign(T.en, {rel_in_invoices: "Open in Invoices", pa_help: "Suppliers and clients come from the filed invoices. Click one to see everything of it (invoices, receipts, documents). Edit changes the name used for new invoices with the same tax number; changing the tax number to another supplier's merges the two."});
+Object.assign(T.pt, {inv_excel_h: "A lista que está a ver, ou só as marcadas quando há marcadas"});
+Object.assign(T.en, {inv_excel_h: "The list on screen, or only the ticked ones when some are ticked"});
+Object.assign(T.pt, {req_reply_done: "No zip vai uma só lista: a do contabilista, a verde as faturas encontradas e enviadas (com o nome do ficheiro) e a vermelho as que faltam. Faturas enviadas que não estavam na lista ficam numa folha à parte."});
+Object.assign(T.en, {req_reply_done: "The zip holds one list: the accountant's, green for the invoices found and sent (with the file name), red for those missing. Invoices sent that were not on the list are on a separate sheet."});

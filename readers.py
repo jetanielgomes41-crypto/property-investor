@@ -441,6 +441,44 @@ def _find_date(pt, patterns, sq=False):
     return ""
 
 
+# ---- payment and transfer receipts: who was paid (or who paid), how much, when. Bank receipts write the names and the
+# amount after labels; the labels differ from bank to bank, so several are tried.
+_TR_NAME_TO = r"(?:nome\s+do\s+)?(?:beneficiario|destinatario|benef\.?|para|a\s+favor\s+de|creditado\s+a|nome\s+do\s+destinatario)"
+_TR_NAME_FROM = r"(?:nome\s+do\s+)?(?:ordenante|remetente|emissor|titular\s+da\s+conta\s+(?:de\s+)?origem|de)"
+_TR_AMOUNT = r"(?:montante|valor|importancia|quantia|total)(?:\s+(?:transferido|da\s+transferencia|da\s+operacao|a\s+transferir|enviado|pago|em\s+eur|eur))?"
+
+
+def read_transfer(text):
+    """{'to': name of who received, 'from': name of who paid, 'amount': 123.45, 'iban_to': ...} from a receipt's text."""
+    out = {}
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    for i, line in enumerate(lines):
+        pl = _plain(line)
+        for key, lab in (("to", _TR_NAME_TO), ("from", _TR_NAME_FROM)):
+            if key in out:
+                continue
+            m = re.match(r"^(?:" + lab + r")\b\s*[:\-]?\s*(.*)$", pl)
+            if not m:
+                continue
+            val = line[len(line) - len(m.group(1)):].strip(" :-") if m.group(1) else (lines[i + 1] if i + 1 < len(lines) else "")
+            val = re.split(r"\s{2,}|\bIBAN\b|\bNIB\b|\bNIF\b|\bPT\d{2}\b", val, flags=re.I)[0].strip(" :-,.")
+            if len(re.sub(r"[^A-Za-zÀ-ÿ]", "", val)) >= 3 and not re.search(r"\d{5,}", val):
+                out[key] = val[:80]
+        if "amount" not in out and re.match(r"^" + _TR_AMOUNT + r"\b", pl):
+            nums = re.findall(r"\d{1,3}(?:[ .]\d{3})*(?:,\d{2})|\d+(?:[.,]\d{2})", line)
+            if not nums and i + 1 < len(lines):
+                nums = re.findall(r"\d{1,3}(?:[ .]\d{3})*(?:,\d{2})|\d+(?:[.,]\d{2})", lines[i + 1])
+            if nums:
+                v = to_amount(nums[0])
+                if v:
+                    out["amount"] = v
+        if "iban_to" not in out and re.search(r"iban", pl) and re.search(_TR_NAME_TO, pl):
+            m = re.search(r"\bPT\s?50(?:\s?\d){21}\b|\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){11,30}\b", line)
+            if m:
+                out["iban_to"] = re.sub(r"\s", "", m.group(0))
+    return out
+
+
 def classify_property(text, filename="", ocr=False):
     """What kind of property document this is, with the dates and numbers that identify it.
     Returns {} when nothing points to a property document. Text read from a scan may have lost its spaces;

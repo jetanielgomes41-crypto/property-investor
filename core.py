@@ -1438,9 +1438,33 @@ def restore_document(doc_id):
 def known_parties(con):
     """Everyone already met: saved supplier names and every supplier/client in the archive, with the last category used."""
     out = {}
-    for r in rows(con.execute("SELECT party_name, party_tax, category, doc_date FROM documents WHERE removed=0 AND family='invoice' AND party_name<>'' ORDER BY doc_date")):
-        k = (normalize_tax(r["party_tax"], "PT") or {}).get("key") or name_key(r["party_name"])
-        out[k] = {"name": r["party_name"], "tax": r["party_tax"] or "", "category": r["category"] or out.get(k, {}).get("category", "")}
+    def add(name, tax, cat=""):
+        name, tax = (name or "").strip(), (tax or "").strip()
+        if not name:
+            return
+        k = (normalize_tax(tax, "PT") or {}).get("key") or name_key(name)
+        old = out.get(k, {})
+        out[k] = {"name": name, "tax": tax or old.get("tax", ""), "category": cat or old.get("category", "")}
+    # whoever was ever typed in somewhere else: process expenses, contracts (contractor, tenant, other party, guarantor)
+    try:
+        for r in con.execute("SELECT supplier, supplier_tax FROM expenses WHERE COALESCE(removed,0)=0 AND COALESCE(supplier,'')<>''"):
+            add(r[0], r[1])
+    except sqlite3.Error:
+        pass
+    try:
+        for (data,) in con.execute("SELECT data FROM contracts WHERE COALESCE(data,'')<>''"):
+            try:
+                d = json.loads(data)
+            except ValueError:
+                continue
+            for p in ("c", "t", "o", "g"):
+                add(d.get(p + "_name"), d.get(p + "_tax"))
+    except sqlite3.Error:
+        pass
+    # invoices, payment receipts and documents kept in someone's folder: the most recent name wins
+    for r in rows(con.execute("SELECT party_name, party_tax, category, doc_date FROM documents WHERE removed=0 "
+                              "AND family IN ('invoice','payment','partydoc') AND party_name<>'' ORDER BY doc_date")):
+        add(r["party_name"], r["party_tax"], r["category"] if r.get("category") else "")
     for r in rows(con.execute("SELECT tax_key, short_name, legal_name FROM suppliers")):
         name = r["short_name"] or r["legal_name"] or ""
         if not name:
@@ -1451,6 +1475,120 @@ def known_parties(con):
         else:
             out[r["tax_key"].upper()] = {"name": name, "tax": r["tax_key"], "category": ""}
     return sorted(out.values(), key=lambda x: x["name"].lower())
+
+
+_NAME_STOP = {"lda", "sa", "unipessoal", "limitada", "sociedade", "de", "da", "do", "das", "dos", "e", "s", "a", "ltd", "sarl", "sl"}
+
+
+def _name_words(n):
+    return {w for w in re.sub(r"[^a-z0-9 ]+", " ", plain(n or "")).split() if len(w) >= 2 and w not in _NAME_STOP}
+
+
+def match_party_name(con, name):
+    """A name as a bank writes it ("RUI CANALIZACOES UNIPESSOAL LDA", "Joao M Ferreira") to a saved supplier, client or
+    person: all the important words of the shorter name in the longer one. One clear match, or nothing."""
+    w = _name_words(name)
+    if not w:
+        return None
+    cands = list(known_parties(con))
+    for r in con.execute("SELECT name, tax FROM people WHERE COALESCE(name,'')<>''"):
+        cands.append({"name": r[0], "tax": r[1] or "", "category": ""})
+    hits = {}
+    for c in cands:
+        cw = _name_words(c["name"])
+        if not cw:
+            continue
+        small, big = (w, cw) if len(w) <= len(cw) else (cw, w)
+        if small <= big and len(small) >= min(2, len(big)):
+            hits[(normalize_tax(c["tax"], "PT") or {}).get("key") or name_key(c["name"])] = c
+    return next(iter(hits.values())) if len(hits) == 1 else None
+
+
+def invoices_for_payment(con, amount, tax="", name="", kind="expense"):
+    """Invoices a payment of this amount may pay: not paid yet, same direction (paid out pays an expense), same amount;
+    those of the same supplier or client first."""
+    try:
+        amount = round(float(amount), 2)
+    except (TypeError, ValueError):
+        return []
+    tkey = (normalize_tax(tax or "", "PT") or {}).get("key")
+    nw = _name_words(name)
+    out = []
+    for d in rows(con.execute("SELECT id, party_name, party_tax, number, doc_date, total, kind, paid FROM documents "
+                              "WHERE removed=0 AND family='invoice' AND kind=? AND COALESCE(paid,0)=0", (kind,))):
+        if _num(d.get("total")) is None or abs(round(_num(d["total"]), 2) - amount) > 0.005:
+            continue
+        same = (tkey and (normalize_tax(d.get("party_tax") or "", "PT") or {}).get("key") == tkey) or \
+               (nw and _name_words(d.get("party_name")) and (nw <= _name_words(d["party_name"]) or _name_words(d["party_name"]) <= nw))
+        d["same_party"] = bool(same)
+        out.append(d)
+    out.sort(key=lambda d: (not d["same_party"], d.get("doc_date") or ""))
+    return out
+
+
+def link_payment(proof_id, invoice_id):
+    """A receipt already filed says which invoice it pays (or none): the invoice is marked paid."""
+    con = db()
+    try:
+        p = con.execute("SELECT id, family, pays_id FROM documents WHERE id=? AND removed=0", (int(proof_id),)).fetchone()
+        if not p or p["family"] != "payment":
+            raise ValueError("err_value")
+        inv = _int(invoice_id)
+        old = p["pays_id"]
+        if old and old != inv and not con.execute("SELECT 1 FROM documents WHERE removed=0 AND family='payment' AND pays_id=? AND id<>?", (old, p["id"])).fetchone():
+            con.execute("UPDATE documents SET paid=0, updated_at=? WHERE id=?", (now(), old))     # it was paid by this receipt only
+            log(con, old, "unpaid", {"proof": p["id"]})
+        if inv:
+            d = con.execute("SELECT id, family FROM documents WHERE id=? AND removed=0", (inv,)).fetchone()
+            if not d or d["family"] != "invoice":
+                raise ValueError("err_value")
+            con.execute("UPDATE documents SET pays_id=?, updated_at=? WHERE id=?", (inv, now(), p["id"]))
+            con.execute("UPDATE documents SET paid=1, updated_at=? WHERE id=?", (now(), inv))
+            log(con, inv, "paid_by", {"proof": p["id"]})
+        else:
+            con.execute("UPDATE documents SET pays_id=NULL, updated_at=? WHERE id=?", (now(), p["id"]))
+        log(con, p["id"], "edited", {"pays_id": inv or None})
+        con.commit()
+        return {"ok": True}
+    finally:
+        con.close()
+
+
+def related_docs(tax="", name=""):
+    """Everything about one supplier, client or person: invoices, payment receipts, documents in their folder, the
+    documents of the processes they are part of, and any filed document whose text has their NIF."""
+    tkey = (normalize_tax(tax or "", "PT") or {}).get("key")
+    digits = re.sub(r"\D", "", tax or "")[-9:]
+    nw = _name_words(name)
+    con = db()
+    try:
+        docs = rows(con.execute("SELECT d.id, d.family, d.kind, d.doc_type, d.doc_date, d.number, d.party_name, d.party_tax, d.total, d.paid, "
+                                "d.pays_id, d.property_id, d.rel_path, d.expires, p.ref AS prop_ref, COALESCE(d.body,'') AS body FROM documents d "
+                                "LEFT JOIN properties p ON p.id=d.property_id WHERE d.removed=0"))
+        procs = set()
+        if len(digits) == 9 or nw:
+            for r in con.execute("SELECT pp.property_id, pe.name, pe.tax FROM process_people pp JOIN people pe ON pe.id=pp.person_id"):
+                if (len(digits) == 9 and re.sub(r"\D", "", r[2] or "")[-9:] == digits) or (nw and _name_words(r[1]) == nw):
+                    procs.add(r[0])
+        refs = {r[0]: r[1] for r in con.execute("SELECT id, ref FROM properties")}
+    finally:
+        con.close()
+    out = []
+    for d in docs:
+        mine = (tkey and (normalize_tax(d.get("party_tax") or "", "PT") or {}).get("key") == tkey) or \
+               (not tkey and nw and _name_words(d.get("party_name")) == nw)
+        why = "party" if mine else ""
+        if not why and d.get("property_id") in procs:
+            why = "process"
+        if not why and len(digits) == 9 and digits in re.sub(r"[\s.]", "", d.get("body") or ""):
+            why = "text"
+        if why:
+            d.pop("body", None)
+            d["why"] = why
+            d["amount"] = _num(d.get("total"))
+            out.append(d)
+    out.sort(key=lambda d: d.get("doc_date") or "", reverse=True)
+    return {"docs": out, "processes": [{"id": i, "ref": refs.get(i, "")} for i in sorted(procs)]}
 
 
 def canonical_category(con, cat):
@@ -4220,19 +4358,22 @@ def invoices_zip(ids, label="", token=""):
             used.add(name.lower())
             d["_zipname"] = name
             z.write(src, name)
-        wb = invoices_xlsx(docs, "Faturas" if lang == "pt" else "Invoices")
-        brand_xlsx(wb)
-        bio = io.BytesIO()
-        wb.save(bio)
-        z.writestr(("Lista de faturas" if lang == "pt" else "List of invoices") + ".xlsx", bio.getvalue())
+        # one list only: with the accountant's list open, that list back with what was found (green) and what is still
+        # missing (red), plus any invoice sent that was not on it; otherwise a plain list of the invoices sent
         reply = ""
         if token and token in REQ:
             ok = {d["id"] for d in docs if d.get("_zipname") not in (None, "-")}
-            data, rname = request_reply(token, ok, {d["id"]: d.get("_zipname") for d in docs})
+            on_list = {it.get("doc_id") for it in REQ[token]["items"]}
+            extra = [d for d in docs if d["id"] not in on_list and d["id"] in ok]
+            data, rname = request_reply(token, ok, {d["id"]: d.get("_zipname") for d in docs}, extra)
             z.writestr(rname, data)
-            reply = unique_path(folder, os.path.splitext(rname)[0], ".xlsx")
-            with open(reply, "wb") as f:
-                f.write(data)
+            reply = rname
+        else:
+            wb = invoices_xlsx(docs, "Faturas" if lang == "pt" else "Invoices")
+            brand_xlsx(wb)
+            bio = io.BytesIO()
+            wb.save(bio)
+            z.writestr(("Lista de faturas" if lang == "pt" else "List of invoices") + ".xlsx", bio.getvalue())
     return {"path": path, "files": len(docs) - len(missing), "missing": missing, "count": len(docs), "reply": reply}
 
 
@@ -5793,6 +5934,51 @@ def investor_alerts(con, s, today):
     return out
 
 
+def polish_xlsx(ws):
+    """The table of a sheet drawn as a clean list, not a grid: no gridlines, a black header band with white text,
+    a thin grey line under each row, roomy rows, Calibri, amounts with two decimals. Coloured cells (a status) keep
+    their colours."""
+    from openpyxl.styles import Font, Border, Side, Alignment
+    ws.sheet_view.showGridLines = False
+    line = Border(bottom=Side(style="thin", color="E3E3E3"))
+    started = False
+    isnum = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    cnt = {}
+    for row in ws.iter_rows(min_row=1, max_row=ws.max_row):
+        for c in row:
+            if c.value not in (None, ""):
+                k = cnt.setdefault(c.column, [0, 0])
+                k[0] += 1
+                k[1] += isnum(c.value)
+    numcol = {col for col, (n, k) in cnt.items() if k and k >= (n - 1) * 0.6}
+    for row in ws.iter_rows(min_row=1, max_row=ws.max_row):
+        vals = [c for c in row if c.value not in (None, "")]
+        first = row[0]
+        is_head = first.fill is not None and first.fill.fill_type == "solid" and (first.fill.fgColor.rgb or "")[-6:] == "000000"
+        if is_head:
+            started = True
+            ws.row_dimensions[first.row].height = 24
+            for c in row:
+                if c.value not in (None, "") or (c.fill is not None and c.fill.fill_type == "solid"):
+                    c.font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+                    c.alignment = Alignment(vertical="center", indent=1, horizontal="right" if c.column in numcol else "left")
+            continue
+        if not started or not vals:
+            continue
+        if ws.row_dimensions[first.row].height in (None, 15):
+            ws.row_dimensions[first.row].height = 20
+        last = max(c.column for c in vals)
+        for c in row[:last]:
+            f = c.font
+            c.font = Font(name="Calibri", size=10, bold=f.bold if f else False, italic=f.italic if f else False,
+                          color=(f.color.rgb if f and f.color is not None and isinstance(f.color.rgb, str) and f.color.rgb[-6:] not in ("000000",) else "1A1A1A"))
+            c.border = line
+            h = "right" if isnum(c.value) else (c.alignment.horizontal if c.alignment and c.alignment.horizontal else "left")
+            c.alignment = Alignment(vertical="center", horizontal=h, indent=0 if h == "center" else 1)
+            if isinstance(c.value, float) and c.number_format == "General":
+                c.number_format = "#,##0.00"
+
+
 def brand_xlsx(wb, s=None):
     """Every Excel file the program makes opens with the company's header: the logo on the left (or the name when there
     is no logo yet) and the name, address and contacts on the right, like the Word documents. The table starts on row 5."""
@@ -5804,6 +5990,11 @@ def brand_xlsx(wb, s=None):
         has_logo = os.path.exists(logo)
         info = [x for x in (c.get("name") or "", c.get("hq") or c.get("address") or "",
                             " | ".join(x for x in (("Tel. " + c["phone"]) if c.get("phone") else "", c.get("email") or "") if x)) if x]
+        for ws in wb.worksheets:
+            try:
+                polish_xlsx(ws)
+            except Exception as e:
+                print("polish_xlsx:", repr(e), flush=True)
         if not has_logo and not info:
             return
         for ws in wb.worksheets:
@@ -5827,11 +6018,11 @@ def brand_xlsx(wb, s=None):
                 for i, txt in enumerate(rows[:3], start=1):
                     cell = ws.cell(i, last, txt)
                     cell.alignment = Alignment(horizontal="right")
-                    cell.font = Font(bold=(i == 1), size=10 if i == 1 else 8, color="000000" if i == 1 else "4D4D4D")
+                    cell.font = Font(name="Calibri", bold=(i == 1), size=10 if i == 1 else 8, color="000000" if i == 1 else "4D4D4D")
             else:
-                ws.cell(1, 1, info[0]).font = Font(bold=True, size=13)
+                ws.cell(1, 1, info[0]).font = Font(name="Calibri", bold=True, size=13)
                 for i, txt in enumerate(info[1:3], start=2):
-                    ws.cell(i, 1, txt).font = Font(size=8, color="4D4D4D")
+                    ws.cell(i, 1, txt).font = Font(name="Calibri", size=8, color="4D4D4D")
             ws.oddHeader.left.text = (c.get("name") or "").replace("&", "&&")
             ws.page_setup.orientation = "landscape"
             ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
@@ -5882,7 +6073,7 @@ def _req_name_nif(name, nif):
     a, b = m.group(1), m.group(2)
     num, nm = (a, b) if a.isdigit() else (b, a)
     return nm.strip(), nif or num
-SENT_WORDS = ("enviada", "enviado", "sent")
+SENT_WORDS = ("enviada", "enviado", "sent", "tratada", "done before")
 GREEN, RED = "C6EFCE", "FFC7CE"
 
 
@@ -6264,74 +6455,95 @@ def _req_pub(it):
     return {k: it.get(k) for k in ("i", "row", "date", "nif", "number", "atcud", "name", "amount", "sure")}
 
 
-def request_reply(tok, sent_ids, names):
-    """The accountant's list back with every row coloured and a status column: green sent (with the file name in the
-    zip), red still missing. An Excel list keeps its own layout, sheets and columns; another list becomes an Excel
-    copy of its rows. Returns the bytes of the .xlsx and its file name."""
-    from openpyxl import load_workbook, Workbook
-    from openpyxl.styles import PatternFill, Font
+def request_reply(tok, sent_ids, names, extra=None):
+    """The answer to the accountant's list, as one clean list: every invoice asked for with its state (sent, with the
+    file name in the zip; still missing; sent before), the missing ones first, then the invoices sent that were not
+    on the list. Read back by the program, rows marked sent are left out. Returns the bytes of the .xlsx and its name."""
+    from openpyxl import Workbook
+    from openpyxl.styles import PatternFill, Font, Alignment
     rq = REQ.get(tok)
     if not rq:
         raise ValueError("err_list_gone")
     s = get_settings()
     lang = s.get("ui_lang") or "pt"
-    co = (s.get("company") or {}).get("short") or (s.get("company") or {}).get("name") or ""
-    label = ("Estado" if lang == "pt" else "Status") + (f" ({co})" if co else "")
-    today = date.today().strftime("%d/%m/%Y")
-    sent_word = "Enviada" if lang == "pt" else "Sent"
-    miss_word = "Em falta" if lang == "pt" else "Missing"
-    green, red = PatternFill("solid", fgColor=GREEN), PatternFill("solid", fgColor=RED)
-    ext = os.path.splitext(rq["name"])[1].lower()
+    pt = lang == "pt"
+    today = date.today()
     sent_ids = {int(x) for x in sent_ids}
+    W = {"sent": ("Enviada" if pt else "Sent", "E6F4EA", "00873C"), "missing": ("Em falta" if pt else "Missing", "FDE7E7", "C00000"),
+         "before": ("Já tratada antes" if pt else "Done before", "F2F2F2", "4D4D4D"), "extra": ("Enviada, fora da lista" if pt else "Sent, not on the list", "E6F4EA", "00873C")}
 
     def state_of(it):
         if it.get("state") in ("sent_before", "done"):
-            return None
-        if it.get("state") == "found" and it.get("doc_id") in sent_ids:
-            return "sent"
-        return "missing"
-    if ext in (".xlsx", ".xlsm") and rq.get("data"):
-        wb = load_workbook(io.BytesIO(rq["data"]))
-        metas = {m["name"]: m for m in (rq.get("sheets") or []) if m.get("used")} or {rq["sheet"]: rq}
-        for sname, m in metas.items():
-            ws = wb[sname] if sname in wb.sheetnames else wb.active
-            scol = (m["columns"].get("status") + 1) if "status" in m["columns"] else (m["width"] + 1)
-            if m.get("header_row"):
-                hc = ws.cell(m["header_row"], scol)
-                if not hc.value:
-                    hc.value = label
-                    hc.font = Font(bold=True)
-            last = max(scol, m["width"])
-            for it in rq["items"]:
-                if (it.get("sheet") or rq["sheet"]) != sname:
-                    continue
-                st = state_of(it)
-                if st is None or not it.get("row"):
-                    continue
-                fill = green if st == "sent" else red
-                for c in range(1, last + 1):
-                    ws.cell(it["row"], c).fill = fill
-                ws.cell(it["row"], scol).value = (f"{sent_word} {today}" + (f" - {names.get(it['doc_id'], '')}" if names.get(it.get("doc_id")) else "")) if st == "sent" else f"{miss_word} ({today})"
-            ws.column_dimensions[ws.cell(1, scol).column_letter].width = 40
-        out_name = os.path.splitext(rq["name"])[0] + (" - resposta " if lang == "pt" else " - reply ") + date.today().isoformat() + ".xlsx"
-    else:
-        wb = Workbook()
-        ws = wb.active
-        ws.title = "Lista" if lang == "pt" else "List"
-        head = rq.get("header") or [""] * rq["width"]
-        ws.append(list(head) + [label])
-        for c in ws[1]:
-            c.font = Font(bold=True)
-        for it in rq["items"]:
-            st = state_of(it)
-            ws.append(list(it["cells"]) + ([""] * (rq["width"] - len(it["cells"]))) +
-                      [("" if st is None else (f"{sent_word} {today}" + (f" - {names.get(it['doc_id'], '')}" if names.get(it.get("doc_id")) else "")) if st == "sent" else f"{miss_word} ({today})")])
-            if st:
-                for c in ws[ws.max_row]:
-                    c.fill = green if st == "sent" else red
-        for i in range(1, rq["width"] + 2):
-            ws.column_dimensions[ws.cell(1, i).column_letter].width = 22
-        out_name = os.path.splitext(rq["name"])[0] + (" - resposta " if lang == "pt" else " - reply ") + date.today().isoformat() + ".xlsx"
+            return "before"
+        return "sent" if it.get("state") == "found" and it.get("doc_id") in sent_ids else "missing"
+    by = {d["id"]: d for d in list_invoices()} if any(it.get("doc_id") for it in rq["items"]) else {}
+    many = len({it.get("sheet") or "" for it in rq["items"]}) > 1
+    rows_ = []
+    for it in rq["items"]:
+        st = state_of(it)
+        d = by.get(it.get("doc_id")) or {}
+        rows_.append((st, [it.get("date") or (d.get("doc_date") or "")[:10], it.get("name") or d.get("party_name") or "", it.get("nif") or d.get("party_tax") or "",
+                           it.get("number") or d.get("number") or "", it.get("atcud") or d.get("atcud") or "",
+                           it.get("amount") if it.get("amount") is not None else _num(d.get("total")),
+                           names.get(it.get("doc_id")) or "" if st == "sent" else "", it.get("sheet") or ""]))
+    order = {"missing": 0, "sent": 1, "before": 2}
+    rows_.sort(key=lambda x: order[x[0]])
+    for d in extra or []:
+        rows_.append(("extra", [(d.get("doc_date") or "")[:10], d.get("party_name") or "", d.get("party_tax") or "", d.get("number") or "",
+                                d.get("atcud") or "", abs(_num(d.get("total")) or 0) or None, names.get(d["id"]) or "", ""]))
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Resposta" if pt else "Reply"
+    co = (s.get("company") or {}).get("name") or ""
+    n = {k: sum(1 for r in rows_ if r[0] == k) for k in W}
+    ws["A1"] = "Resposta à lista do contabilista" if pt else "Reply to the accountant's list"
+    ws["A1"].font = Font(name="Calibri", size=16, bold=True, color="000000")
+    ws["A2"] = " | ".join(x for x in (("Lista: " if pt else "List: ") + (rq.get("name") or "") if rq.get("name") else "", today.strftime("%d/%m/%Y")) if x)
+    ws["A2"].font = Font(name="Calibri", size=9, color="4D4D4D")
+    summ = [(f"{n['sent']} " + ("enviadas" if pt else "sent"), "00873C"), (f"{n['missing']} " + ("em falta" if pt else "missing"), "C00000")]
+    if n["before"]:
+        summ.append((f"{n['before']} " + ("já tratadas antes" if pt else "done before"), "4D4D4D"))
+    if n["extra"]:
+        summ.append((f"{n['extra']} " + ("fora da lista" if pt else "not on the list"), "00873C"))
+    for i, (txt, col) in enumerate(summ):
+        c = ws.cell(3, 1 + i * 2, txt)
+        c.font = Font(name="Calibri", size=11, bold=True, color=col)
+    ws.row_dimensions[3].height = 22
+    head = (["Estado", "Data", "Entidade", "NIF", "Nº Fatura", "ATCUD", "Valor (€)", "Ficheiro no zip"] if pt else
+            ["Status", "Date", "Party", "Tax no.", "Invoice no.", "ATCUD", "Amount (€)", "File in the zip"]) + ((["Folha"] if pt else ["Sheet"]) if many else [])
+    ws.append([])
+    ws.append(head)
+    hr = ws.max_row
+    for c in ws[hr]:
+        c.fill = PatternFill("solid", fgColor="000000")
+    dfmt = {"MDY": "mm/dd/yyyy", "YMD": "yyyy-mm-dd"}.get(s.get("date_format"), "dd/mm/yyyy")
+    for st, v in rows_:
+        try:
+            dv = datetime.strptime(str(v[0])[:10], "%Y-%m-%d")
+        except ValueError:
+            dv = v[0]
+        lab, bg, fg = W[st]
+        ws.append([lab, dv] + v[1:7] + ([v[7]] if many else []))
+        r = ws.max_row
+        c = ws.cell(r, 1)
+        c.fill = PatternFill("solid", fgColor=bg)
+        c.font = Font(name="Calibri", size=10, bold=True, color=fg)
+        ws.cell(r, 2).number_format = dfmt
+        ws.cell(r, 7).number_format = "#,##0.00"
+        if st == "missing":
+            ws.cell(r, 8).value = "-"
+    for i, w in enumerate((20, 12, 34, 13, 20, 18, 12, 44, 16), 1):
+        ws.column_dimensions[ws.cell(hr, i).column_letter].width = w
+    ws.freeze_panes = ws.cell(hr + 1, 1).coordinate
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    brand_xlsx(wb, s)
+    for row in ws.iter_rows(min_row=1, max_row=ws.max_row, max_col=1):
+        c = row[0]
+        if c.fill is not None and c.fill.fill_type == "solid" and (c.fill.fgColor.rgb or "")[-6:] in ("E6F4EA", "FDE7E7", "F2F2F2"):
+            c.alignment = Alignment(horizontal="center", vertical="center")
+    out_name = os.path.splitext(rq["name"] or ("Lista" if pt else "List"))[0] + (" - resposta " if pt else " - reply ") + today.isoformat() + ".xlsx"
     bio = io.BytesIO()
     wb.save(bio)
     return bio.getvalue(), clean_part(out_name, " ") or "Lista.xlsx"
