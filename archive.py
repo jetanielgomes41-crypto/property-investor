@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.7.1"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -187,7 +187,7 @@ def state():
         con.close()
     for c in comps:
         c["count"] = counts.get(c["id"], 0)
-    return dict(base, library_error="", companies=comps, years=years, backup_age=core.backup_age_days(s), parties=parties,
+    return dict(base, library_error="", companies=comps, years=years, backup_age=core.backup_age_days(s), parties=parties, own=core.own_names(),
                 people_brief=people_brief, categories=cats, doc_types=core.DOC_TYPES, **property_state(s))
 
 
@@ -461,13 +461,11 @@ def suggestion(found, comps, con):
     if not hit and s["party_name"]:
         hit = next((p for p in known if p["name"].lower() == s["party_name"].lower()), None)
     if not hit and not s["party_tax"]:
-        text = " ".join(found.get("header_lines") or []).lower()
+        # a NIF printed on the invoice that belongs to a saved supplier or client (never a name found in the text: no guessing)
         for t in found.get("tax_candidates", []):
             hit = next((p for p in known if p["tax"] and core.same_tax(p["tax"], t) and not (own and core.same_tax(own, t))), None)
             if hit:
                 break
-        if not hit and text:
-            hit = next((p for p in sorted(known, key=lambda p: -len(p["name"])) if len(p["name"]) >= 4 and p["name"].lower() in text), None)
     if hit:
         if not s["party_name"] or not s["known"]:
             s["party_name"] = s["party_short"] = hit["name"]
@@ -479,11 +477,13 @@ def suggestion(found, comps, con):
         s["category"] = hit.get("category") or ""
     if s["doc_type"] in ("invoice_receipt", "receipt", "simplified", "sale_slip"):
         s["paid"] = True                                   # these are only issued once paid
-    if not s["party_name"]:
-        guess = name_from_text(found.get("header_lines") or [])
-        if guess:
-            s["party_name"] = guess
-            s["guessed"] = True
+    # V1.7.1: our own company is never the client or the supplier, however it is written
+    ownset = core.own_names(con)
+    if core.is_own(s["party_name"], s["party_tax"], ownset) or (s["party_name"] and core.is_own(s["party_name"], "", ownset)):
+        s["party_name"] = s["party_short"] = s["party_legal"] = ""
+        if s["party_tax"] and core.is_own("", s["party_tax"], ownset):
+            s["party_tax"] = ""
+        s["known"] = False
     if s["party_name"] and not s["party_short"]:
         s["party_short"] = s["party_name"] if len(s["party_name"]) <= 40 else core.suggest_short(s["party_name"])
     if not s["currency"]:
@@ -494,48 +494,6 @@ def suggestion(found, comps, con):
 
 
 COMPANY_END = re.compile(r"\b(lda\.?|limitada|s\.?\s?a\.?|sa|unipessoal|s[àa]rl|ag|gmbh|sas|sarl|s\.?l\.?u?\.?|ltd\.?|llc|inc\.?|bv|srl)\s*$", re.I)
-
-
-NOT_A_NAME = re.compile(r"\.(pdf|jpe?g|png|docx?|xlsx?)\b|https?:|www\.|@|^p[aá]g(ina)?\.?\s*\d|^page\s*\d|\b(fatura|factura|invoice|recibo|receipt|nota de|"
-                        r"original|duplicado|triplicado|c[oó]pia|segunda via|2\.?[aª] via|documento|comprovativo|or[cç]amento|guia|processado por|"
-                        r"programa certificado|atcud|nif|nipc|contribuinte|data|date|total|iva|vat|cliente|client|exmo|exma|sr\.|sra\.|"
-                        r"morada|rua|avenida|av\.|telefone|tel\.|e-?mail)\b", re.I)
-
-
-def party_name_guess(text, filename, con):
-    """The name of the company that issued an invoice, from the top of its text: a line that ends like a company name
-    (Lda, S.A., Unipessoal) first, otherwise the first line that is not a title, a date, an address, the file name or
-    our own company. Empty when nothing looks like a name."""
-    stem = readers._plain(os.path.splitext(os.path.basename(filename or ""))[0]).strip()
-    own = [readers._plain(r[0]) for r in con.execute("SELECT name FROM companies") if r[0]]
-    lines = [re.sub(r"\s+", " ", l).strip(" .,-|") for l in (text or "").splitlines()]
-    lines = [l for l in lines if 3 <= len(l) <= 70][:14]
-
-    def ok(l):
-        pl = readers._plain(l).strip()
-        if not pl or (len(stem) >= 4 and (pl == stem or stem in pl or pl in stem)):
-            return False
-        if any(o and (o in pl or pl in o) for o in own):
-            return False
-        if NOT_A_NAME.search(l) or re.search(r"\d{4}", l) or sum(ch.isdigit() for ch in l) > 3:
-            return False
-        return sum(ch.isalpha() for ch in l) >= 3
-    for l in lines:
-        if COMPANY_END.search(l) and ok(l):
-            return l[:60]
-    for l in lines[:6]:
-        if ok(l) and len(l.split()) <= 7:
-            return l[:60]
-    return ""
-
-
-def name_from_text(lines):
-    """A company name printed at the top of the invoice text, used when no register gives one."""
-    for line in lines[:6]:
-        t = re.sub(r"\s+", " ", line).strip(" .,-")
-        if 3 <= len(t) <= 70 and COMPANY_END.search(t) and not re.search(r"\d{5,}", t):
-            return t
-    return ""
 
 
 def big_photo(filename):
@@ -598,8 +556,8 @@ def transfer_suggestion(sug, text, con):
     """A payment or transfer receipt: who (the saved supplier, client or person when the bank's name matches one), the
     amount, the direction (our company as the receiver means we received), and the unpaid invoice it pays."""
     tr = readers.read_transfer(text)
-    own = [core._name_words(r[0]) for r in con.execute("SELECT name FROM companies") if r[0]]
-    is_own = lambda n: bool(n) and any(w and (w <= core._name_words(n) or core._name_words(n) <= w) for w in own)
+    ownset = core.own_names(con)
+    is_own = lambda n: bool(n) and core.is_own(n, "", ownset)
     if tr.get("to") and is_own(tr["to"]):
         sug["pay_dir"], who = "in", tr.get("from") or ""
     else:
@@ -681,23 +639,9 @@ def prop_suggestion(r, filename, sug, con):
         if was_invoice:                               # keep who issued it, the invoice number and the amount
             sug["party_name"] = sug["party_short"] = sug.get("party_short") or sug.get("party_name") or ""
             sug["number"] = sug["number"] or (r.get("found") or {}).get("number") or ""
-            guessed = False
-            if sug["doc_type"] == "despesa" and not sug["party_short"]:     # the supplier: its name on top of the invoice
-                # V1.7.0: never the file name, a title, a web address or a date printed at the top of the page
-                g = party_name_guess(r.get("text") or "", filename, con)
-                sug["party_name"] = sug["party_short"] = g
-                guessed = bool(g)
+            # V1.7.1: a supplier with no NIF known stays empty: the program does not guess a name from the text
             if sug["doc_type"] == "despesa":
                 sug["exp_cat"] = core.guess_exp_cat(dict(sug, note=(r.get("text") or "")[:600]))
-            if sug["doc_type"] == "fatura_comissao" and not sug["party_short"] and sug.get("property_id"):
-                # the invoice the agency issued: its client is the process's client (the owner; the buyer in a purchase)
-                pp = core.process_people(con, sug["property_id"])
-                pr = core.get_property(con, sug["property_id"]) or {}
-                want = "buyer" if core.base_business(pr.get("business")) == "flip" else "tenant"
-                who = next((x for x in pp if x["role"] == want), None) or (pp[0] if pp else None)
-                if who:
-                    sug["party_name"] = sug["party_short"] = who["name"]
-                    sug["party_tax"] = sug.get("party_tax") or who.get("tax") or ""
         else:
             sug["party_name"] = sug["party_short"] = ""
         if sug["doc_type"] == "comprovativo":
@@ -1483,6 +1427,8 @@ def lookup_api():
     tax = core.normalize_tax(request.args.get("tax", ""), request.args.get("country", "PT"))
     if not tax:
         return err("err_tax_format")
+    if core.is_own("", tax["display"]):            # V1.7.1: our own NIF is never looked up as a client or supplier
+        return jsonify(error="err_own_company", tax=tax), 404
     con = core.db(s)
     try:
         sup = core.supplier(con, tax["key"])

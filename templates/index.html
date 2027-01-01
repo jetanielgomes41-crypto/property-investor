@@ -1947,18 +1947,36 @@ function allParties() {
   inboxNames().forEach(p => { const k = p.tax ? "T" + normTax(p.tax) : "N" + plainTxt(p.name); if (!seen.has(k)) { seen.add(k); P.push(p); } });
   return P;
 }
+/* V1.7.1: our own company, however it is written (in full, without its ending, with "e" for "&", in parts), is never a
+   client or a supplier. The same rule as the program's (core.is_own). */
+const OWN_GENERIC = new Set("lda sa unipessoal limitada sociedade soc de da do das dos e s a ltd sarl sl gest gestao imobiliaria imoveis investimentos comercio servicos construcao construcoes the and company co".split(" "));
+const ownTok = n => plainTxt(String(n || "").replace(/[&+]/g, " e ")).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
+function isOwn(name, tax) {
+  const O = S.own || {names: [], taxes: []}, k = tax ? normTax(tax) : "";
+  if (k) return (O.taxes || []).some(x => normTax(x) === k);
+  const cand = ownTok(name); if (!cand.length) return false;
+  const cs = cand.filter(w => !OWN_GENERIC.has(w)), joined = cand.join("");
+  return (O.names || []).some(n => { const ot = ownTok(n), co = ot.filter(w => !OWN_GENERIC.has(w)); if (!co.length) return false;
+    if (joined === ot.join("") || cs.join("") === co.join("")) return true;
+    if (co.length >= 2 && co.every(w => cand.includes(w)) && cs.length <= co.length + 1) return true;
+    if (cs.length >= 2 && cs.every(w => co.includes(w))) return true;
+    return co.length === 1 && co[0].length >= 5 && cs.join(" ") === co[0]; });
+}
 function inboxNames() {
   const out = [];
   Object.values(rows || {}).forEach(r => { const f = r && r.f; if (!f || r.item.reading || f.guessed) return; const n = (f.party_short || f.party_name || "").trim();
-    if (n.length >= 2) out.push({name: n, tax: f.party_tax || "", category: f.category || ""}); });
+    if (n.length >= 2 && !isOwn(n, "") && !(f.party_tax && isOwn("", f.party_tax))) out.push({name: n, tax: f.party_tax || "", category: f.category || ""}); });
   return out;
 }
 /* V1.7.0: papers of the Inbox with the same NIF (read from the AT QR code) but no name, or only a guessed one, take the
    name given on another paper of that NIF. So the client typed once is there on every invoice of that client. */
 function shareInboxNames() {
+  Object.values(rows || {}).forEach(r => { const f = r && r.f; if (!f || r.item.reading) return;      // V1.7.1: a paper read before with our own name
+    if ((f.party_short || f.party_name) && isOwn(f.party_short || f.party_name, "")) { f.party_short = f.party_name = ""; f.known = false; recheck(r); }
+    if (f.party_tax && isOwn("", f.party_tax)) { f.party_tax = ""; recheck(r); } });
   const byTax = {};
   Object.values(rows || {}).forEach(r => { const f = r && r.f; if (!f || r.item.reading || f.guessed || !f.party_tax) return;
-    const n = (f.party_short || f.party_name || "").trim(), k = normTax(f.party_tax); if (n && k && !byTax[k]) byTax[k] = {n, cat: f.category || ""}; });
+    const n = (f.party_short || f.party_name || "").trim(), k = normTax(f.party_tax); if (n && k && !byTax[k] && !isOwn(n, "") && !isOwn("", f.party_tax)) byTax[k] = {n, cat: f.category || ""}; });
   let ch = false;
   Object.values(rows || {}).forEach(r => { const f = r && r.f; if (!f || r.item.reading || !f.party_tax) return; const k = normTax(f.party_tax), hit = byTax[k];
     if (!hit || (f.party_short && !f.guessed)) return;
@@ -1978,7 +1996,7 @@ function ppEntries() {
       .filter(o => o.name && !seen.has(o.name) && seen.add(o.name)) : [];
   }
   const ppl = S.people_brief || [];
-  return allParties().map(p => ({name: p.name, tax: p.tax || "",
+  return allParties().filter(p => !isOwn(p.name, "") && !(p.tax && isOwn("", p.tax))).map(p => ({name: p.name, tax: p.tax || "",
     person: ppl.some(x => (p.tax && x.tax && normTax(x.tax) === normTax(p.tax)) || plainTxt(x.name) === plainTxt(p.name))}));
 }
 function ppOpen(el) {

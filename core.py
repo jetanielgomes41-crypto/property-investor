@@ -1166,6 +1166,8 @@ def file_document(src_path, f, force=False):
         return file_property_doc(src_path, f, force)
     s = fix_folder_lang(get_settings())
     validate_fields(f)
+    if is_own(f.get("party_short") or f.get("party_name") or "", f.get("party_tax") or "") or (f.get("party_tax") and is_own("", f.get("party_tax"))):
+        raise ValueError("err_party_own")             # V1.7.1: our own company cannot be the client or the supplier
     pid = invoice_property(f)
     with lock:
         con = db(s)
@@ -1475,7 +1477,9 @@ def known_parties(con):
             hit["name"] = name                        # the name saved in Fornecedores wins over the one on old invoices
         else:
             out[r["tax_key"].upper()] = {"name": name, "tax": r["tax_key"], "category": ""}
-    return sorted(out.values(), key=lambda x: x["name"].lower())
+    ownset = own_names(con)                        # V1.7.1: our own company is never offered as a client or supplier
+    return sorted((v for v in out.values() if not is_own(v["name"], v["tax"], ownset) and not (v["tax"] and is_own("", v["tax"], ownset))),
+                  key=lambda x: x["name"].lower())
 
 
 _NAME_STOP = {"lda", "sa", "unipessoal", "limitada", "sociedade", "de", "da", "do", "das", "dos", "e", "s", "a", "ltd", "sarl", "sl"}
@@ -2706,6 +2710,8 @@ def file_party_doc(src_path, f, force=False):
     party = str(f.get("party_short") or f.get("party_name") or "").strip()
     if not party:
         raise ValueError("err_party")
+    if is_own(party, f.get("party_tax") or "") or (f.get("party_tax") and is_own("", f.get("party_tax"))):
+        raise ValueError("err_party_own")
     if f.get("doc_type") and f["doc_type"] not in PROP_TYPE_KEYS:
         raise ValueError("err_value")
     role = f.get("party_role") if f.get("party_role") in PARTY_ROLES else "supplier"
@@ -6595,6 +6601,8 @@ def parties_list():
         res.append({"key": k, "tax": g["tax"], "name": (sp or {}).get("short_name") or (names[0] if names else ""), "legal": (sp or {}).get("legal_name") or "",
                     "other_names": names[1:], "count": g["count"], "total": round(g["total"], 2), "last": g["last"],
                     "kinds": sorted(x for x in g["kinds"] if x)})
+    ownset = own_names()
+    res = [x for x in res if not is_own(x["name"], x["tax"], ownset) and not (x["tax"] and is_own("", x["tax"], ownset))]
     res.sort(key=lambda x: plain(x["name"] or x["tax"]))
     return res
 
@@ -6775,3 +6783,66 @@ def party_merge(uids, name, tax="", legal=""):
             return {"documents": n_docs, "people": max(0, len(people) - 1)}
         finally:
             con.close()
+
+
+# ---------------------------------------------------------------- V1.7.1: our own company is never a client or supplier
+_OWN_GENERIC = {"lda", "sa", "unipessoal", "limitada", "sociedade", "soc", "de", "da", "do", "das", "dos", "e", "s", "a", "ltd", "sarl", "sl",
+                "gest", "gestao", "imobiliaria", "imoveis", "investimentos", "comercio", "servicos", "construcao", "construcoes", "the", "and", "company", "co"}
+
+
+def _own_tokens(name):
+    p = plain(name or "").replace("&", " e ").replace("+", " e ")
+    return [w for w in re.sub(r"[^a-z0-9 ]+", " ", p).split() if w]
+
+
+def own_names(con=None):
+    """Everything our companies are called: the registered name, the short name, the name in the settings, and their NIFs."""
+    close = con is None
+    con = con or db()
+    try:
+        rows_ = [dict(r) for r in con.execute("SELECT name, short, tax_id FROM companies")]
+    finally:
+        if close:
+            con.close()
+    s = get_settings()
+    c = s.get("company") or {}
+    names, taxes = set(), set()
+    for r in rows_ + [{"name": c.get("name"), "short": c.get("short"), "tax_id": c.get("nipc") or c.get("tax_id")}]:
+        for n in (r.get("name"), r.get("short")):
+            if n and n.strip():
+                names.add(n.strip())
+        t = normalize_tax(r.get("tax_id") or "", "PT")
+        if t:
+            taxes.add(t["key"])
+    return {"names": sorted(names), "taxes": sorted(taxes)}
+
+
+def is_own(name="", tax="", own=None):
+    """Our own company, written any way it is printed: in full as registered ("Martins & Marabuto - Gest, Lda"), without
+    its ending, with "e" for "&", in capitals, without accents, or in parts ("Martins Marabuto", "Martins & Marabuto Gest").
+    The NIF decides when there is one. One common word alone ("Martins") is not enough."""
+    own = own or own_names()
+    t = normalize_tax(tax or "", "PT")
+    if t and t["key"] in own["taxes"]:
+        return True
+    if t:                                  # another NIF: another company, whatever it is called
+        return False
+    cand = _own_tokens(name)
+    if not cand:
+        return False
+    cs = [w for w in cand if w not in _OWN_GENERIC]
+    joined = "".join(cand)
+    for n in own["names"]:
+        ot = _own_tokens(n)
+        core_ = [w for w in ot if w not in _OWN_GENERIC]
+        if not core_:
+            continue
+        if joined == "".join(ot) or "".join(cs) == "".join(core_):
+            return True
+        if len(core_) >= 2 and set(core_) <= set(cand) and len(cs) <= len(core_) + 1:   # our distinctive words, little else
+            return True
+        if len(cs) >= 2 and set(cs) <= set(core_):                # a part of our name with two distinctive words or more
+            return True
+        if len(core_) == 1 and len(core_[0]) >= 5 and cs == core_:
+            return True
+    return False

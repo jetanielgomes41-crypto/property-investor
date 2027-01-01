@@ -2098,3 +2098,7 @@ Object.assign(T.fr, {dm_move: "Déplacer vers un autre dossier", dm_none: "Les d
 Object.assign(T.es, {dm_move: "Mover a otro proceso", dm_none: "Los documentos de la carpeta de alguien no tienen proceso.", dm_help: "{n} documento(s) pasan al proceso elegido, con sus archivos.", dm_done: "{n} documento(s) movidos.", dm_bad: "{n} no movidos",
   dr_q: "¿Quitar {n} documento(s) del archivo? Los archivos van a la carpeta de quitados y Deshacer los devuelve.", dr_done: "{n} documento(s) quitados.",
   rm_list: "Quitados", rm_help: "Documentos quitados del archivo. Reponer los archiva de nuevo.", rm_restore: "Reponer", rm_none: "Ningún documento quitado.", rm_restored: "Repuesto."});
+Object.assign(T.pt, {err_party_own: "Este é o nome ou o NIF da sua própria empresa. Escreva o cliente ou o fornecedor.", err_own_company: "Este NIF é o da sua empresa: não é o cliente nem o fornecedor."});
+Object.assign(T.en, {err_party_own: "This is your own company's name or tax number. Type the client or the supplier.", err_own_company: "This tax number is your company's: it is not the client or the supplier."});
+Object.assign(T.fr, {err_party_own: "C'est le nom ou le numéro de votre propre société. Écrivez le client ou le fournisseur.", err_own_company: "Ce numéro est celui de votre société : ce n'est ni le client ni le fournisseur."});
+Object.assign(T.es, {err_party_own: "Es el nombre o el NIF de su propia empresa. Escriba el cliente o el proveedor.", err_own_company: "Este NIF es el de su empresa: no es el cliente ni el proveedor."});

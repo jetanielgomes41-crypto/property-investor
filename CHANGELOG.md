@@ -4,6 +4,13 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.7.1
+Main: the program never guesses a client or supplier name, and never takes our own company for one
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- No guessing: a name is filled only from hard data: the NIF of the AT QR code or of the e-invoice, matched to a saved client or supplier; a NIF printed on the invoice that belongs to a saved client or supplier; the online NIF lookup (when it is on); or what you type. The program no longer takes a line from the top of the text (it could be the file name, a title, a web address or a company mentioned on the page), no longer looks for a saved name somewhere in the text, and no longer takes the buyer or tenant of the process as the client of a commission invoice. When the name is not known, the box stays empty for you to fill (the NIF is there to look it up)
+- Our own company is recognised however it is written: in full as registered, without its ending (Lda, S.A., Gest), with "e" for "&", in capitals, without accents, or in parts (two distinctive words of its name), and by its NIF. It is never filled in as the client or the supplier, never offered in a client or supplier list, never looked up online as one, and filing a document with our company as the client or supplier is refused with a clear message. Papers already in Entrada that showed our company lose that name when the Inbox opens
+- The AT QR code carries no names (only the NIFs, the country, the type, the date, the number, the ATCUD, the VAT figures and the total), so the name always comes from the saved clients and suppliers or the lookup, by that NIF
+
 ## V1.7.0
 Main: menus instead of rows of buttons (as in Production Studio), right click on every list, a close button and Escape on every window, one official client or supplier for the ones saved twice, and better reading of the supplier or client of an invoice
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
