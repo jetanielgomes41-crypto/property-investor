@@ -4,6 +4,17 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.7.2
+Main: batch filling in Entrada redone (what you type is kept for every selected paper, each invoice keeps its own amount and date), and fields shown by kind of paper. Includes everything in V1.7.1
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Several invoices selected: the right side holds only what is common to them (process, expense or income, supplier or client, NIF, category, note, paid). It is saved to every selected invoice as you type, and stays saved when you click another paper or close the program. Number, date, total and VAT are written per invoice in the table, never shared. The shared date box is gone
+- Several photos selected: only who took them (or the supplier), the process and a note. No number, tax, amount or date fields
+- Several documents selected (contracts, certificates and so on): the process, who it is from or for, and a note
+- Papers of different kinds selected together: only the process and the note are shared, with a button per kind ("Só as 4 faturas", "Só as 2 fotografias") to keep just one kind selected and fill the rest
+- One paper open: every field is saved to the draft as you type, so moving to another paper never loses it
+- Invoices, commission invoices and payment proofs are no longer given the file's date when no date was read: the date box stays empty and marked until you fill it. Other documents still take the file's date as a stand-in, now shown in grey italic so it is clear it was not read on the paper
+- Entrada: beside the NIF there is a "Procurar" link when the NIF is complete and the name is not known yet, so the lookup can be started by hand
+
 ## V1.7.1
 Main: the program never guesses a client or supplier name, and never takes our own company for one
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

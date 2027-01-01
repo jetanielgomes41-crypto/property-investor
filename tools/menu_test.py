@@ -17,6 +17,14 @@ async def main():
             try: urllib.request.urlopen(base + "/api/state", timeout=2); break
             except Exception: time.sleep(0.2)
         ids = lc.seed(base, run_dir, lib)
+        # V1.7.1: more papers in the Inbox for the batch form: two invoices with their own amounts and a photo
+        sys.path.insert(0, run_dir)
+        import contracts
+        inbox = lc.call(base, "/api/state")["inbox"]
+        for i, amt in ((1, "100,00"), (2, "250,50")):
+            pdf = contracts.MiniPDF(); pdf.text(60, 760, f"Fatura FT 2026/9{i}", 14, True); pdf.text(60, 730, f"Total {amt} EUR", 11); pdf.save(os.path.join(inbox, f"fatura-lote-{i}.pdf"))
+        from PIL import Image
+        Image.new("RGB", (3000, 2000), (40, 120, 60)).save(os.path.join(inbox, "IMG_0001.jpg"))
         async with async_playwright() as p:
             print("seeded", flush=True)
             br = await p.chromium.launch(); pg = await (await br.new_context(viewport={"width": 1440, "height": 900}, locale="pt-PT")).new_page()
@@ -62,6 +70,28 @@ async def main():
               shareInboxNames(); const r = rows[fs[0]].f.party_short; const seen = allParties().some(p => p.name === 'Construções Ribeira do Tejo, Lda'); delete rows['zz-fake.pdf']; return r + '|' + seen; }""")
             ok("a name typed on one Inbox paper fills the others with its NIF", shared.startswith("Construções Ribeira do Tejo, Lda"))
             ok("and is offered in every client and supplier box at once", shared.endswith("|true"))
+            # V1.7.1: batch filling
+            await pg.evaluate("show('queue')"); await pg.wait_for_timeout(2500)
+            for _ in range(30):
+                if await pg.evaluate("() => Object.values(rows).filter(r => !r.item.reading).length >= 4"): break
+                await pg.wait_for_timeout(700)
+            await pg.evaluate("""() => { const fs = Object.keys(rows); fs.forEach(fn => { const f = rows[fn].f; if (/^fatura-lote/.test(fn)) { setFamily(f, 'expense'); f.party_short = f.party_name = ''; } });
+              qSel = new Set(fs.filter(fn => /^fatura-lote/.test(fn))); renderQueue(); }""")
+            await pg.wait_for_timeout(500)
+            ok("two invoices selected: no shared date box", not await pg.is_visible("#qmDate") and await pg.is_visible("#qmSup"))
+            await pg.click("#qmSup"); await pg.keyboard.type("Leroy Merlin Santarém", delay=20)
+            await pg.evaluate("() => { const fn = Object.keys(rows).find(f => /^IMG_/.test(f)); qSel = new Set(); qCur = fn; renderQueue(); }")     # another paper, without leaving the box
+            await pg.wait_for_timeout(500)
+            got = await pg.evaluate("() => Object.keys(rows).filter(fn => /^fatura-lote/.test(fn)).map(fn => [rows[fn].f.party_short, String(rows[fn].f.total)])")
+            ok("the supplier typed is kept on both, even after moving to another paper", all(g[0] == "Leroy Merlin Santarém" for g in got) and len(got) == 2)
+            ok("each invoice keeps its own amount", sorted(g[1].replace(",", ".") for g in got) == ["100.00", "250.50"])
+            await pg.wait_for_timeout(1200)
+            saved = await pg.evaluate("() => Object.keys(rows).filter(fn => /^fatura-lote/.test(fn)).every(fn => rows[fn]._saved && rows[fn]._saved.includes('Leroy Merlin'))")
+            ok("and saved in both drafts", saved)
+            await pg.evaluate("() => { qSel = new Set(Object.keys(rows).filter(fn => !rows[fn].item.reading)); renderQueue(); }"); await pg.wait_for_timeout(500)
+            ok("invoices and a photo together: only process and note, with a button per kind", await pg.is_visible("[data-only='inv']") and await pg.is_visible("[data-only='photos']") and not await pg.is_visible("#qmSup"))
+            await pg.click("[data-only='photos']"); await pg.wait_for_timeout(400)
+            ok("the photo button keeps only the photos", await pg.evaluate("() => [...qSel].every(fn => rows[fn].f.doc_type === 'photos')"))
             ok("no script error", not errs)
             if errs: print(errs[:5])
             await br.close()

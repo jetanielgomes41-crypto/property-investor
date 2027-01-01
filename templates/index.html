@@ -1258,7 +1258,9 @@ function recheck(r) {
     if (!f.doc_type) n.push("doc_type");
     // No date read from the document: the file's own date is used, so it never holds the filing back.
     // That date is only a stand-in, so no valid-until date is worked out from it.
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.doc_date || "")) { f.doc_date = fileDate(r); f.date_auto = true; if (f.expires_auto) { f.expires = ""; f.expires_auto = false; } }
+    // V1.7.1: an invoice, a commission invoice or a payment proof is never given a stand-in date: its real date is asked for
+    if (inv && (!/^\d{4}-\d{2}-\d{2}$/.test(f.doc_date || "") || f.date_auto)) { if (f.date_auto) { f.doc_date = ""; f.date_auto = false; } n.push("date"); }
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(f.doc_date || "")) { f.doc_date = fileDate(r); f.date_auto = true; if (f.expires_auto) { f.expires = ""; f.expires_auto = false; } }
     if (f.expires && f.doc_date && f.expires < f.doc_date && !f.date_auto) n.push("expires");
     if (r.dup && r.status === "duplicate") n.push("dup");
     r.need = n; return;
@@ -3584,6 +3586,10 @@ function renderQueue() {
   // Several selected and all of them invoices: one form for all of them (kind, supplier, tax number, category, process, paid)
   const isInvRow = fn => rows[fn].f.family === "invoice" || INV_TYPES.includes(rows[fn].f.doc_type);
   const manyInv = many && tg.length && tg.every(isInvRow);
+  // V1.7.1: what the selected papers are. Only the fields that make sense for all of them are shown together.
+  const kindOf = fn => isInvRow(fn) ? "inv" : rows[fn].f.doc_type === "photos" ? "photos" : "doc";
+  const kinds = many ? [...new Set(tg.map(kindOf))] : [];
+  const manyMixed = many && kinds.length > 1, manyPhotos = many && !manyMixed && kinds[0] === "photos", manyDocs = many && !manyMixed && kinds[0] === "doc";
   const sameF = k => tg.length && tg.every(fn => String(rows[fn].f[k] ?? "") === String(rows[tg[0]].f[k] ?? "")) ? String(rows[tg[0]].f[k] ?? "") : null;
   const mKind = manyInv ? sameF("kind") : null, mFam = manyInv ? sameF("family") : null;
   const isInv = INV_TYPES.includes(dt) || famInv;
@@ -3639,30 +3645,33 @@ function renderQueue() {
           <div class="muted small">${t("to_party_help")}</div>` : `<select id="qProp" class="${pid || rid || invAny || toParty ? "" : "warn"}" title="${invAny ? esc(t("inv_proc_help")) : ""}">${!pid && !rid && many && !invAny && !toParty ? `<option value="">${t("choose_property")}</option>` : ""}${invAny ? `<option value="0" ${!pid && !rid ? "selected" : ""}>${t("inv_no_proc")}</option>` : ""}${propOptions(rid || toParty ? null : pid, !invAny).replace('<option value="">' + t("choose_property") + "</option>", invAny || toParty ? "" : '<option value="">' + t("choose_property") + "</option>")}${rentOpts}${invAny ? `<option value="new">+ ${t("proc_new")}</option>` : ""}</select>`}
         ${rid ? `<div class="muted small">${t(dt === "despesa" ? "rt_q_expense_help" : dt === "fatura_comissao" ? "rt_q_fee_help" : "rt_q_doc_help")}</div>` : ""}
 
-        <h3>${t("queue_what")}</h3>
+        ${manyMixed ? `<h3>${t("queue_what")}</h3><div class="notice" style="margin:4px 0 8px">${t("qb_mixed")}</div>
+          <div class="qtypes">${["inv", "photos", "doc"].filter(k => kinds.includes(k)).map(k => `<button data-only="${k}">${esc(t("qb_only_" + k).replace("{n}", tg.filter(fn => kindOf(fn) === k).length))}</button>`).join("")}</div>
+          <div style="margin-top:10px"><label>${t("note")}</label><input type="text" id="qmNote" value="${esc(sameF("note") ?? "")}" placeholder="${esc(sameF("note") === null ? t("q_various") : "")}"></div>` : ""}
+        ${manyMixed ? "" : `<h3>${t("queue_what")}</h3>`}
         ${manyInv ? `<div class="qtypes">
             <button class="${mFam === "invoice" && mKind === "expense" ? "on" : ""}" data-mk="expense">${t("expense")}</button>
             <button class="${mFam === "invoice" && mKind === "income" ? "on" : ""}" data-mk="income">${t("income")}</button>
             <button data-mk="">${t("inv_not_invoice")}</button></div>
           <div class="grid2" style="margin-top:10px">
-            <div><label>${t("exp_supplier")}</label><input type="text" id="qmSup" list="partyNames" autocomplete="off" value="${esc(sameF("party_short") ?? "")}" placeholder="${esc(sameF("party_short") === null ? t("q_various") : "")}"></div>
+            <div><label>${t(mKind === "income" ? "inv_client" : mKind === "expense" ? "exp_supplier" : "qb_party")}</label><input type="text" id="qmSup" list="partyNames" autocomplete="off" value="${esc(sameF("party_short") ?? "")}" placeholder="${esc(sameF("party_short") === null ? t("q_various") : "")}"></div>
             <div><label>NIF</label><input type="text" id="qmTax" list="partyTaxes" autocomplete="off" value="${esc(sameF("party_tax") ?? "")}" placeholder="${esc(sameF("party_tax") === null ? t("q_various") : "")}"></div>
             <div><label>${t("category")}</label><input type="text" id="qmCat" list="qmCats" autocomplete="off" value="${esc(sameF("category") ?? "")}" placeholder="${esc(sameF("category") === null ? t("q_various") : t("cat_type_ph"))}"><datalist id="qmCats">${categoryList(true)}</datalist></div>
-            <div><label>${t("col_date")}</label><input type="text" id="qmDate" value="${esc(sameF("doc_date") ? fmtD(sameF("doc_date")) : "")}" placeholder="${esc(sameF("doc_date") === null ? t("q_various") : datePh())}"></div></div>
+            <div></div></div>
           <div><label>${t("note")}</label><input type="text" id="qmNote" value="${esc(sameF("note") ?? "")}" placeholder="${esc(sameF("note") === null ? t("q_various") : "")}"></div>
           <label class="check" style="margin-top:6px"><input type="checkbox" id="qmPaid" ${sameF("paid") === "true" || sameF("paid") === "1" ? "checked" : ""}> ${t("paid")}</label>
           <div class="muted small">${t("q_many_help")}</div>` : ""}
-        ${manyInv ? "" : isInv && !many ? `<div class="qtypes">${INV_TYPES.map(k => `<button class="${dtInv === k ? "on" : ""}" data-k="${k}">${esc(famInv && k === "despesa" ? t("expense") : famInv && k === "fatura_comissao" ? t("income") : propTypeName(k))}</button>`).join("")}<button data-k="">${t("inv_not_invoice")}</button></div>` : `
+        ${manyInv || manyMixed ? "" : isInv && !many ? `<div class="qtypes">${INV_TYPES.map(k => `<button class="${dtInv === k ? "on" : ""}" data-k="${k}">${esc(famInv && k === "despesa" ? t("expense") : famInv && k === "fatura_comissao" ? t("income") : propTypeName(k))}</button>`).join("")}<button data-k="">${t("inv_not_invoice")}</button></div>` : `
         <div class="tsearch"><input type="text" id="qType" autocomplete="off" placeholder="${esc(t("type_search_ph"))}" value="${esc(dt ? propTypeName(dt) : "")}">
           <div class="tsug" id="qSug" style="display:none"></div></div>
         <div class="qtypes" style="margin-top:8px">${common.map(tbtn).join("")}</div>`}
-        ${(isInv && !many) || manyInv ? "" : `<button class="btn link" id="qAllTypes" style="margin-top:6px">${qShowAll ? t("types_hide") : t("types_all")}</button>
+        ${(isInv && !many) || manyInv || manyMixed ? "" : `<button class="btn link" id="qAllTypes" style="margin-top:6px">${qShowAll ? t("types_hide") : t("types_all")}</button>
         ${qShowAll ? groups : ""}`}
         ${isInv && !many && dt === "comprovativo" ? `<div class="qtypes" style="margin-top:10px"><button class="${f.pay_dir !== "in" ? "on" : ""}" data-pd="out">${t("pay_out")}</button>
             <button class="${f.pay_dir === "in" ? "on" : ""}" data-pd="in">${t("pay_in")}</button></div>
           <div class="grid2" style="margin-top:10px">
             <div><label>${t(f.pay_dir === "in" ? "pay_from" : "pay_to")} *${qRelLink(f)}</label><input type="text" id="qSup" list="partyNames" autocomplete="off" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}" placeholder="${esc(t("pay_who_ph"))}"></div>
-            <div><label>NIF</label><input type="text" id="qTax" list="partyTaxes" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
+            <div><label>NIF${(f.party_tax || "").replace(/\D/g, "").length >= 9 && !f.known ? ` <a href="#" class="small" id="qLook" style="text-transform:none;letter-spacing:0">${t("lookup")}</a>` : ""}${r && r.msg && ["looking", "from_src", "from_saved"].includes(r.msg) ? ` <span class="muted small" style="text-transform:none;letter-spacing:0">${esc(t(r.msg))}</span>` : r && r.bad && r.msg ? ` <span class="small" style="color:var(--red);text-transform:none;letter-spacing:0">${esc(t(r.msg))}</span>` : ""}</label><input type="text" id="qTax" list="partyTaxes" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
             <div><label>${t("col_date")}</label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
             <div><label>${t("pay_amount")} (€) *</label><input type="text" id="qAmt" class="${num(f.total) ? "" : "warn"}" value="${esc(f.total || "")}"></div>
             <div><label>${t("pay_ref")}</label><input type="text" id="qNum" value="${esc(f.number || "")}"></div>
@@ -3671,7 +3680,7 @@ function renderQueue() {
           <div class="muted small" id="qPaysHelp">${t("pay_help")}</div>` : ""}
         ${isInv && !many && dt !== "comprovativo" ? `<div class="grid2" style="margin-top:10px">
             <div><label>${t(dtInv === "despesa" ? "exp_supplier" : "inv_client")} *${qRelLink(f)}</label><input type="text" id="qSup" list="partyNames" autocomplete="off" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}"></div>
-            <div><label>NIF</label><input type="text" id="qTax" list="partyTaxes" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
+            <div><label>NIF${(f.party_tax || "").replace(/\D/g, "").length >= 9 && !f.known ? ` <a href="#" class="small" id="qLook" style="text-transform:none;letter-spacing:0">${t("lookup")}</a>` : ""}${r && r.msg && ["looking", "from_src", "from_saved"].includes(r.msg) ? ` <span class="muted small" style="text-transform:none;letter-spacing:0">${esc(t(r.msg))}</span>` : r && r.bad && r.msg ? ` <span class="small" style="color:var(--red);text-transform:none;letter-spacing:0">${esc(t(r.msg))}</span>` : ""}</label><input type="text" id="qTax" list="partyTaxes" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
             <div><label>${t("inv_number")}</label><input type="text" id="qNum" value="${esc(f.number || "")}"></div>
             <div><label>${t("col_date")}</label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
             <div><label>${t("category")}</label><input type="text" id="qCat2" list="qCats" autocomplete="off" value="${esc(catOf(f))}" placeholder="${esc(t("cat_type_ph"))}"><datalist id="qCats">${categoryList(true)}</datalist></div>
@@ -3684,11 +3693,10 @@ function renderQueue() {
               <div class="actions" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost small" id="qgCopy">${t("same_copy")}</button>
               <button class="btn ghost small" id="qgSel">${t("q_same_sel")}</button>
               <button class="btn small" id="qgFile">${t("same_file").replace("{n}", grp.length + 1)}</button></div></div>` : ""}` : ""}
-        ${many && !manyInv ? `<div class="grid2" style="margin-top:10px">
-          <div><label>${t("issue_date")}</label><input type="text" id="qmIss" placeholder="${esc(sameF("doc_date") === null ? t("q_various") : datePh())}" value="${esc(sameF("doc_date") ? fmtD(sameF("doc_date")) : "")}"></div>
-          <div><label>${t("valid_until")}</label><input type="text" id="qmExp" placeholder="${esc(sameF("expires") === null ? t("q_various") : datePh())}" value="${esc(sameF("expires") ? fmtD(sameF("expires")) : "")}"></div>
-          <div><label>${t("prov_label")}</label><select id="qmProv">${sameF("provider") === null ? `<option value="">${t("q_various")}</option>` : ""}${provOptions(sameF("provider") || "")}</select></div><div></div></div>
-          <div class="muted small">${t("q_many_help2")}</div>` : ""}
+        ${manyPhotos || manyDocs ? `<div class="grid2" style="margin-top:10px">
+          <div><label>${t(manyPhotos ? "qb_photos_by" : "prov_label")}</label><select id="qmProv">${sameF("provider") === null ? `<option value="">${t("q_various")}</option>` : ""}${provOptions(sameF("provider") || "")}</select></div>
+          <div><label>${t("note")}</label><input type="text" id="qmNote" value="${esc(sameF("note") ?? "")}" placeholder="${esc(sameF("note") === null ? t("q_various") : "")}"></div></div>
+          <div class="muted small">${t(manyPhotos ? "qb_photos_help" : "qb_docs_help")}</div>` : ""}
         ${!many && r && !r.item.reading && !isInv ? `<div class="grid2" style="margin-top:10px">
           <div><label>${t("issue_date")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qDate" class="${f.date_auto ? "auto" : ""}" placeholder="${datePh()}" value="${esc(fmtD(f.doc_date || ""))}"></div>
           <div><label>${t("valid_until")} <span class="muted">(${t("optional")})</span></label><input type="text" id="qExp" placeholder="${datePh()}" value="${esc(fmtD(f.expires || ""))}"></div>
@@ -3764,8 +3772,17 @@ function renderQueue() {
     undoRows(t("bulk_type"), tg);
     tg.forEach(fn => { const o = rows[fn].f; if (b.dataset.mk) setFamily(o, b.dataset.mk); else { setFamily(o, "property"); o.doc_type = ""; } readyTick(rows[fn]); });
     renderQueue(); });
-  const mAll = (fnSet, label) => e => { const v = e.target.value.trim(); if (!v) return; undoRows(label || t("bulk_type"), tg);
-    tg.forEach(fn => { fnSet(rows[fn].f, v); recheck(rows[fn]); readyTick(rows[fn]); }); renderQueue(); };
+  const mAll = (fnSet, label) => e => { const v = e.target.value.trim(); if (!v) return; if (!e._live) undoRows(label || t("bulk_type"), tg);
+    tg.forEach(fn => { fnSet(rows[fn].f, v); recheck(rows[fn]); readyTick(rows[fn]); }); draftSoon(); if (!e._live) renderQueue(); };
+  // V1.7.1: while typing, the text goes to every selected paper and to their drafts; the name's NIF and category follow on leaving the box
+  const mLive = (id, fnSet) => { const el = $(id); if (!el) return; el.addEventListener("input", () => { const v = el.value.trim(); if (!v) return;
+    tg.forEach(fn => { fnSet(rows[fn].f, v); recheck(rows[fn]); }); draftSoon(); }); };
+  mLive("qmSup", (o, v) => { o.party_short = o.party_name = v; o.guessed = false; });
+  mLive("qmTax", (o, v) => { o.party_tax = v; o.tax_valid = undefined; });
+  mLive("qmCat", (o, v) => { o.category = v; });
+  mLive("qmNote", (o, v) => { o.note = v; });
+  $("queuePage").querySelectorAll("[data-only]").forEach(b => b.onclick = () => { const k = b.dataset.only;
+    qSel = new Set(tg.filter(fn => kindOf(fn) === k)); if (qSel.size === 1) qCur = [...qSel][0]; renderQueue(); });
   bindF0("qmSup", mAll((o, v) => { o.party_short = o.party_name = v; o.guessed = false; partyFromName(o, v); }));
   bindF0("qmTax", mAll((o, v) => { o.party_tax = v; o.tax_valid = undefined; autofillParty(o, "tax", v); }));
   bindF0("qmCat", mAll((o, v) => { setCat(o, v); }));
@@ -3773,8 +3790,8 @@ function renderQueue() {
   bindF0("qmIss", mAll((o, v) => { const d = parseD(v); if (d) { o.doc_date = d; o.date_auto = false; autoExpiry(o); } }));
   bindF0("qmExp", mAll((o, v) => { const d = parseD(v); if (d) { o.expires = d; o.expires_auto = false; } }));
   bindF0("qmProv", mAll((o, v) => { o.provider = v; }));
-  bindF0("qmDate", mAll((o, v) => { const d = parseD(v); if (d) { o.doc_date = d; o.date_auto = false; } }));
-  bindF0("qmPaid", e => { undoRows(t("bulk_type"), tg); tg.forEach(fn => { rows[fn].f.paid = e.target.checked; }); renderQueue(); });
+
+  bindF0("qmPaid", e => { undoRows(t("bulk_type"), tg); tg.forEach(fn => { rows[fn].f.paid = e.target.checked; }); draftSoon(); renderQueue(); });
   if ($("qgCopy")) $("qgCopy").onclick = () => {
     undoRows(t("same_copy"), grp);
     grp.forEach(fn => { const o = rows[fn].f; o.category = f.category || o.category; o.exp_cat = f.exp_cat || o.exp_cat; o.paid = f.paid; o.kind = f.kind;
@@ -3814,7 +3831,15 @@ function renderQueue() {
     if (!rd.length || !await confirmBox(t("q_ready_q").replace("{n}", rd.length), t("q_ready_all").replace("{n}", rd.length))) return;
     qSel = new Set(); await fileRows(rd, false); renderQueue(); };
   bindF("qTax", e => { f.party_tax = e.target.value.trim(); f.tax_valid = undefined; autofillParty(f, "tax", f.party_tax); recheck(r); renderQueue(); qLookSimilar(qCur); });
-  bindF("qNum", e => { f.number = e.target.value.trim(); });
+  bindF("qNum", e => { f.number = e.target.value.trim(); draftSoon(); });
+  if ($("qLook")) $("qLook").onclick = async e => { e.preventDefault(); f.party_tax = $("qTax").value.trim(); await lookupRow(qCur, true); shareInboxNames(); renderQueue(); };
+  // V1.7.1: what is typed is kept at once (and in the draft), so clicking another paper before leaving the box loses nothing
+  [["qNum", "number"], ["qAmt", "total"], ["qVat", "vat"], ["qNote", "note"], ["qSup", "party_short"], ["qTax", "party_tax"]].forEach(([id, k]) => {
+    const el = $(id); if (!el) return; el.addEventListener("input", () => { const v = el.value.trim();
+      if (k === "party_short") { f.party_short = f.party_name = v; f.guessed = false; } else if (k === "party_tax") { f.party_tax = v; f.tax_valid = undefined; } else f[k] = v;
+      draftSoon(); }); });
+  ["qDate", "qExp"].forEach(id => { const el = $(id); if (!el) return; el.addEventListener("input", () => { const v = el.value.trim(), d = v ? parseD(v) : "";
+    if (d || !v) { if (id === "qDate") { f.doc_date = d; f.date_auto = false; } else { f.expires = d; f.expires_auto = false; } draftSoon(); } }); });
   bindF("qVat", e => { f.vat = e.target.value.trim(); });
   bindF("qDate", e => { const v = e.target.value.trim(); f.doc_date = v ? parseD(v) : ""; f.date_auto = false; autoExpiry(f); recheck(r); renderQueue(); });
   bindF("qExp", e => { const v = e.target.value.trim(); f.expires = v ? parseD(v) : ""; f.expires_auto = false; recheck(r); });
@@ -3893,6 +3918,11 @@ function qBatchHTML(tg) {
       <span style="flex:1"></span><span class="muted small">${t(anyInv ? "q_batch_help" : "q_batch_help2")}</span></div>`;
   const img = (fn, x) => `<td><img class="qbimg" loading="lazy" draggable="false" src="/preview/inbox/${encodeURIComponent(fn)}?w=150&m=${encodeURIComponent(x.item.modified)}" title="${esc(t("q_batch_peek"))}"></td>`;
   const tail = fn => `<td class="small qbst">${qBatchState(fn)}</td><td><button class="btn link qbOut" title="${esc(t("q_batch_out"))}">&times;</button></td>`;
+  // V1.7.1: photos have no dates to type (the camera's date is used) and no number or amount
+  if (tg.every(fn => rows[fn].f.doc_type === "photos")) return head + `<div class="qbwrap"><table class="list qbt"><thead><tr><th></th><th>${t("queue_what")}</th><th></th><th></th></tr></thead><tbody>
+    ${tg.map(fn => { const x = rows[fn], f = x.f; return `<tr data-fn="${esc(fn)}" class="${qReady(fn) ? "ok" : ""}">${img(fn, x)}
+      <td class="wrap"><b>${esc(propTypeName("photos"))}</b>${f.doc_date ? ` <span class="muted small">${esc(fmtD(f.doc_date))}</span>` : ""}<div class="muted small">${esc(fn)}</div></td>${tail(fn)}</tr>`; }).join("")}
+    </tbody></table></div>`;
   if (!anyInv) return head + `<div class="qbwrap"><table class="list qbt"><thead><tr><th></th><th>${t("queue_what")}</th><th>${t("issue_date")}</th><th>${t("valid_until")}</th><th></th><th></th></tr></thead><tbody>
     ${tg.map(fn => { const x = rows[fn], f = x.f;
       return `<tr data-fn="${esc(fn)}" class="${qReady(fn) ? "ok" : ""}">${img(fn, x)}
@@ -3905,11 +3935,11 @@ function qBatchHTML(tg) {
       return `<tr data-fn="${esc(fn)}" class="${qReady(fn) ? "ok" : ""}">${img(fn, x)}
         <td class="wrap"><b>${esc(f.party_short || f.party_name || "")}</b>${f.party_tax ? `<div class="muted small">${esc(f.party_tax)}</div>` : ""}<div class="muted small">${esc(fn)}</div>
           ${!isI ? `<div class="small">${esc(f.doc_type ? propTypeName(f.doc_type) : "?")}</div>` : ""}</td>
-        <td><input type="text" class="qbIn" data-k="number" value="${esc(f.number || "")}" ${isI ? "" : "disabled"}></td>
-        <td><input type="text" class="qbIn" data-k="doc_date" value="${esc(f.doc_date ? fmtD(f.doc_date) : "")}" placeholder="${esc(datePh())}" style="width:108px"></td>
-        <td class="num"><input type="text" class="qbIn" data-k="total" value="${esc(f.total ? String(f.total).replace(".", ",") : "")}" style="width:90px;text-align:right" ${isI ? "" : "disabled"}></td>
-        <td class="num"><input type="text" class="qbIn" data-k="vat" value="${esc(f.vat ? String(f.vat).replace(".", ",") : "")}" style="width:72px;text-align:right" ${isI ? "" : "disabled"}></td>
-        <td><input type="checkbox" class="qbIn" data-k="paid" ${f.paid === true || f.paid === "1" || f.paid === 1 ? "checked" : ""} ${isI ? "" : "disabled"}></td>${tail(fn)}</tr>`; }).join("")}
+        <td>${isI ? `<input type="text" class="qbIn ${(f.number || "").trim() ? "" : "warn"}" data-k="number" value="${esc(f.number || "")}">` : ""}</td>
+        <td>${isI || f.doc_type !== "photos" ? `<input type="text" class="qbIn ${f.date_auto ? "auto" : isI && !f.doc_date ? "warn" : ""}" data-k="doc_date" value="${esc(f.doc_date ? fmtD(f.doc_date) : "")}" placeholder="${esc(datePh())}" style="width:108px" title="${f.date_auto ? esc(t("q_date_auto")) : ""}">` : ""}</td>
+        <td class="num">${isI ? `<input type="text" class="qbIn" data-k="total" value="${esc(f.total ? String(f.total).replace(".", ",") : "")}" style="width:90px;text-align:right">` : ""}</td>
+        <td class="num">${isI ? `<input type="text" class="qbIn" data-k="vat" value="${esc(f.vat ? String(f.vat).replace(".", ",") : "")}" style="width:72px;text-align:right">` : ""}</td>
+        <td>${isI ? `<input type="checkbox" class="qbIn" data-k="paid" ${f.paid === true || f.paid === "1" || f.paid === 1 ? "checked" : ""}>` : ""}</td>${tail(fn)}</tr>`; }).join("")}
     </tbody></table></div>`;
 }
 /* one document of the group opened on its own (double click on its row): the whole form for it, then back to the
@@ -3939,8 +3969,9 @@ function qBatchBind() {
   let dirty = false;
   box.querySelectorAll("tr[data-fn]").forEach(tr => {
     const fn = tr.dataset.fn, r = rows[fn]; if (!r) return;
-    tr.querySelectorAll(".qbIn").forEach(el => el.onchange = () => {
+    tr.querySelectorAll(".qbIn").forEach(el => el.onchange = el.oninput = ev => {
       const k = el.dataset.k, f = r.f;
+      if (ev.type === "input" && (k === "doc_date" || k === "expires")) { const v = el.value.trim(), d = v ? parseD(v) : ""; if (v && !d) return; }   // a date half typed waits
       if (k === "paid") f.paid = el.checked;
       else if (k === "doc_date") { const v = el.value.trim(); f.doc_date = v ? parseD(v) : ""; f.date_auto = false; autoExpiry(f); }
       else if (k === "expires") { const v = el.value.trim(); f.expires = v ? parseD(v) : ""; f.expires_auto = false; }
