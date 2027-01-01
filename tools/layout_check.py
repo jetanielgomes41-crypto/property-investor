@@ -60,7 +60,7 @@ CHECK_JS = r"""
     return wrapped;
   };
   for (const el of all("nav button, button, .btn, .chip, .ms, .state, .tag, th, .money label, .money b, .kbd, .step .sl")) {
-    if (el.closest(".pickrow") || el.closest(".qth") || el.classList.contains("pickrow")) continue;   // list rows of names may take two lines
+    if (el.closest(".pickrow") || el.closest(".qth") || el.classList.contains("pickrow") || el.closest(".docnav") || el.closest("#stabs")) continue;   // list rows of names may take two lines
     if (lines(el)) out.push(`wraps: ${name(el)}`);
     const s = getComputedStyle(el);
     if (el.scrollWidth > el.clientWidth + 2 && s.overflow !== "visible") out.push(`text cut: ${name(el)}`);

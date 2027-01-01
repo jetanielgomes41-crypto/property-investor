@@ -2062,3 +2062,39 @@ Object.assign(T.pt, {inv_excel_h: "A lista que está a ver, ou só as marcadas q
 Object.assign(T.en, {inv_excel_h: "The list on screen, or only the ticked ones when some are ticked"});
 Object.assign(T.pt, {req_reply_done: "No zip vai uma só lista: a do contabilista, a verde as faturas encontradas e enviadas (com o nome do ficheiro) e a vermelho as que faltam. Faturas enviadas que não estavam na lista ficam numa folha à parte."});
 Object.assign(T.en, {req_reply_done: "The zip holds one list: the accountant's, green for the invoices found and sent (with the file name), red for those missing. Invoices sent that were not on the list are on a separate sheet."});
+/* V1.7.0: the same client or supplier saved twice */
+Object.assign(T.pt, {pd_title: "Possivelmente repetidos", pd_review: "Rever", pd_help: "O mesmo NIF com nomes diferentes, ou o mesmo nome guardado duas vezes (com e sem NIF, com e sem Lda). Junte-os num só oficial.",
+  pd_one: "Um só cliente ou fornecedor", pd_one_help: "Marque os que são o mesmo e escolha o nome e o NIF oficiais.", pd_person: "pessoa guardada", pd_docs: "{n} documento(s)", pd_saved: "guardado",
+  pd_name: "Nome oficial", pd_what: "Todas as faturas, comprovativos, documentos e despesas destes passam a ter o nome e o NIF oficiais. Pessoas repetidas ficam numa só, com os seus processos e arrendamentos. Os ficheiros mantêm o nome.",
+  pd_merge: "Juntar num só", pd_not: "Não são o mesmo", pd_next: "Seguinte", pd_pick: "Marque pelo menos um.", pd_done: "Feito: {d} documento(s) atualizados, {p} pessoa(s) juntadas."});
+Object.assign(T.en, {pd_title: "Possibly saved twice", pd_review: "Review", pd_help: "The same tax number under different names, or the same name saved twice (with and without a tax number, with and without Lda). Make them one official entry.",
+  pd_one: "One client or supplier", pd_one_help: "Tick the ones that are the same and choose the official name and tax number.", pd_person: "saved person", pd_docs: "{n} document(s)", pd_saved: "saved",
+  pd_name: "Official name", pd_what: "Every invoice, receipt, document and expense of these takes the official name and tax number. People saved twice become one, with their processes and rentals. Files keep their names.",
+  pd_merge: "Make them one", pd_not: "Not the same", pd_next: "Next", pd_pick: "Tick at least one.", pd_done: "Done: {d} document(s) updated, {p} person(s) merged."});
+/* V1.7.0: menus */
+Object.assign(T.pt, {more: "Mais", more_h: "Mais ações", deal_edit: "Editar em Contas", deal_cpcv_s: "CPCV", deal_deed_s: "escritura"});
+Object.assign(T.en, {more: "More", more_h: "More actions", deal_edit: "Edit in Accounts", deal_cpcv_s: "CPCV", deal_deed_s: "deed"});
+Object.assign(T.fr, {more: "Plus", more_h: "Plus d'actions", deal_edit: "Modifier dans Comptes", deal_cpcv_s: "CPCV", deal_deed_s: "acte"});
+Object.assign(T.es, {more: "Más", more_h: "Más acciones", deal_edit: "Editar en Cuentas", deal_cpcv_s: "CPCV", deal_deed_s: "escritura"});
+Object.assign(T.pt, {rt_new_lease: "Novo inquilino"}); Object.assign(T.en, {rt_new_lease: "New tenant"}); Object.assign(T.fr, {rt_new_lease: "Nouveau locataire"}); Object.assign(T.es, {rt_new_lease: "Nuevo inquilino"});
+Object.assign(T.pt, {inv_export_import: "Exportar e importar"}); Object.assign(T.en, {inv_export_import: "Export and import"}); Object.assign(T.fr, {inv_export_import: "Exporter et importer"}); Object.assign(T.es, {inv_export_import: "Exportar e importar"});
+Object.assign(T.pt, {other_kinds: "Outros"}); Object.assign(T.en, {other_kinds: "Other kinds"}); Object.assign(T.fr, {other_kinds: "Autres"}); Object.assign(T.es, {other_kinds: "Otros"});
+Object.assign(T.pt, {preview: "Pré-visualizar", open_process: "Abrir o processo"}); Object.assign(T.en, {preview: "Preview", open_process: "Open the process"});
+Object.assign(T.fr, {preview: "Aperçu", open_process: "Ouvrir le dossier"}); Object.assign(T.es, {preview: "Vista previa", open_process: "Abrir el proceso"});
+Object.assign(T.pt, {inv_mark_paid: "Marcar paga", inv_mark_unpaid: "Marcar por pagar", inv_pick: "Marcar para o contabilista", inv_unpick: "Desmarcar", rel_all_of: "Tudo de {n}"});
+Object.assign(T.en, {inv_mark_paid: "Mark paid", inv_mark_unpaid: "Mark unpaid", inv_pick: "Tick for the accountant", inv_unpick: "Untick", rel_all_of: "Everything of {n}"});
+Object.assign(T.fr, {inv_mark_paid: "Marquer payée", inv_mark_unpaid: "Marquer non payée", inv_pick: "Cocher pour le comptable", inv_unpick: "Décocher", rel_all_of: "Tout de {n}"});
+Object.assign(T.es, {inv_mark_paid: "Marcar pagada", inv_mark_unpaid: "Marcar por pagar", inv_pick: "Marcar para el contable", inv_unpick: "Desmarcar", rel_all_of: "Todo de {n}"});
+Object.assign(T.pt, {biz_code: "Na referência"}); Object.assign(T.en, {biz_code: "In the reference"});
+Object.assign(T.pt, {dm_move: "Mover para outro processo", dm_none: "Os documentos guardados na pasta de alguém não têm processo.", dm_help: "{n} documento(s) passam para o processo escolhido, com os ficheiros.", dm_done: "{n} documento(s) movidos.", dm_bad: "{n} não foram movidos",
+  dr_q: "Remover {n} documento(s) do arquivo? Os ficheiros vão para a pasta dos removidos e Anular trá-los de volta.", dr_done: "{n} documento(s) removidos.",
+  rm_list: "Removidos", rm_help: "Documentos retirados do arquivo. Os ficheiros estão na pasta dos removidos; Repor volta a arquivá-los onde estavam.", rm_restore: "Repor", rm_none: "Nenhum documento removido.", rm_restored: "Reposto."});
+Object.assign(T.en, {dm_move: "Move to another process", dm_none: "Documents kept in someone's folder have no process.", dm_help: "{n} document(s) go to the chosen process, with their files.", dm_done: "{n} document(s) moved.", dm_bad: "{n} not moved",
+  dr_q: "Remove {n} document(s) from the archive? The files go to the removed folder and Undo brings them back.", dr_done: "{n} document(s) removed.",
+  rm_list: "Removed", rm_help: "Documents taken out of the archive. The files are in the removed folder; Restore files them again where they were.", rm_restore: "Restore", rm_none: "No document removed.", rm_restored: "Restored."});
+Object.assign(T.fr, {dm_move: "Déplacer vers un autre dossier", dm_none: "Les documents du dossier d'une personne n'ont pas de dossier.", dm_help: "{n} document(s) vont au dossier choisi, avec leurs fichiers.", dm_done: "{n} document(s) déplacés.", dm_bad: "{n} non déplacés",
+  dr_q: "Retirer {n} document(s) de l'archive ? Les fichiers vont dans le dossier des retirés et Annuler les ramène.", dr_done: "{n} document(s) retirés.",
+  rm_list: "Retirés", rm_help: "Documents retirés de l'archive. Restaurer les classe à nouveau.", rm_restore: "Restaurer", rm_none: "Aucun document retiré.", rm_restored: "Restauré."});
+Object.assign(T.es, {dm_move: "Mover a otro proceso", dm_none: "Los documentos de la carpeta de alguien no tienen proceso.", dm_help: "{n} documento(s) pasan al proceso elegido, con sus archivos.", dm_done: "{n} documento(s) movidos.", dm_bad: "{n} no movidos",
+  dr_q: "¿Quitar {n} documento(s) del archivo? Los archivos van a la carpeta de quitados y Deshacer los devuelve.", dr_done: "{n} documento(s) quitados.",
+  rm_list: "Quitados", rm_help: "Documentos quitados del archivo. Reponer los archiva de nuevo.", rm_restore: "Reponer", rm_none: "Ningún documento quitado.", rm_restored: "Repuesto."});

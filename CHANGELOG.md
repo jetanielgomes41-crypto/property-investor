@@ -4,6 +4,26 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.7.0
+Main: menus instead of rows of buttons (as in Production Studio), right click on every list, a close button and Escape on every window, one official client or supplier for the ones saved twice, and better reading of the supplier or client of an invoice
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Clients and suppliers: a new box at the top of Arquivo > Fornecedores lists the ones that look saved twice: the same NIF under different names, or the same name entered twice (with and without NIF, with and without Lda, accents, capitals). "Rever" shows each group: tick the ones that are the same, choose the official name and NIF, "Juntar num só". Every invoice, payment proof, folder document and process expense takes the official name and NIF, the saved supplier records become one, and people saved twice become one person (their processes, rentals and owner reports follow, phone and e-mail are kept). "Não são o mesmo" hides a group for good. Two different NIFs are never grouped
+- Fixed: a client or supplier typed on one paper in Entrada was not offered on the next ones. Names typed in Entrada now count at once, before anything is filed, and the other papers with the same NIF (from the AT QR code) take the name straight away. Names of invoices filed in a process (expenses, commission invoices, receipts) are now in every client and supplier list too
+- Fixed: the supplier of an expense could be the PDF's file name, the title at the top ("Fatura", "Original") or a web address printed by the browser. The name now comes from a line that looks like a company (Lda, S.A., Unipessoal) or the first line that is not a title, a date, an address, our own company or the file name; when nothing fits the box stays empty rather than wrong. The NIF of the AT QR code is looked up online (when the lookup is on) also for invoices filed in a process
+- AT QR code: read even when the reader gives it with spaces or a line break, and an AT invoice whose code was not found is read again sharper, with the lower half of the last page enlarged
+- Imóveis: "+ Adicionar ficheiros", "Mais" (Fazer documento, Organizar imóvel antigo) and "+ Novo imóvel". Right click on a process: Abrir, Editar dados, Pedir documentos, Dossiê em zip, Mostrar na pasta, Retirar or Reabrir
+- Process page: Pedir documentos, Editar dados and "Mais" (Mudar etapa, Dossiê em zip, Histórico, Mostrar na pasta, Retirar o processo, Apagar). The stage list, the History card and the three links at the foot of the page are gone from the surface. "Compra e venda" (the prices and dates that feed the accounts, the IMT term and IMPIC) moved to the Contas tab; beside every stage a short Compra e venda card shows the figures with "Editar em Contas"
+- Arrendamento: "+ Juntar documentos", Editar dados, Escrever contrato and "Mais" (Novo inquilino, Revogação do arrendamento, Mostrar na pasta, Desativar a unidade). "Novo contrato" is now called "Novo inquilino", so it is not confused with writing the contract
+- Faturas: "+ Juntar faturas" and one "Exportar e importar" menu (Excel, Enviar ao contabilista, Lista do contabilista, Importar do Invoice Archive)
+- Documentos: the kinds of document are a menu on the left (main ones first, then Outros) instead of two rows of pills and a type list. Several documents ticked: Exportar, Mover para outro processo, Retirar (Anular brings them back). New "Removidos" at the foot of the page: every document taken out of the archive, with Repor
+- Right click (or press and hold on a touch screen) on documents, invoices, people, rentals, suppliers and clients opens their actions: preview, open, show in folder, edit, mark paid, tick for the accountant, everything of that supplier or client, open the process, remove
+- Every window has a close button top right and closes with Escape. Menus close with Escape, a click elsewhere or a second click on their button
+- Definições: the sections (Empresa, Processos, Arquivo e nomes, Contratos e modelos, Programa) are a menu on the left
+- Fixed: "Fazer cópia agora" without a backup folder went to Definições but the folder box stayed hidden in another section. It now opens Arquivo e nomes with the cursor in the box
+- Fixed: "+" for a task and "Juntar nota" with an empty box did nothing. The cursor goes to the box, which flashes
+- Fixed: the zoom of Entrada offered "-" and "Página inteira" at the whole page, where they do nothing. They are greyed out there
+- New checks before every build: the page template loads (a "{#" in the style could break it), the clients and suppliers test, the menus test
+
 ## V1.6.2
 Main: transfer receipts are read (who, how much, which way) and linked to the invoice they pay; "Ver tudo" shows everything of a supplier, client or person
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

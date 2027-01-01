@@ -82,8 +82,13 @@ def pdf_page_images(raw, max_pages=3, dpi=220):
 
 
 def parse_at_qr(text):
-    if not re.match(r"^A:\d{9}\*B:", text or ""):
+    # V1.7.0: some readers give the code with spaces, line breaks or a prefix before "A:"
+    text = re.sub(r"[\r\n\t]+", "", (text or "").strip())
+    m = re.search(r"A:\s?\d{9}\s?\*\s?B:", text)
+    if not m:
         return None
+    text = re.sub(r"\s*\*\s*", "*", text[m.start():])
+    text = re.sub(r"(^|\*)([A-Z]\d{0,2}):\s+", r"\1\2:", text)
     f = {}
     for part in text.split("*"):
         if ":" in part:
@@ -566,7 +571,21 @@ def read_document(path):
             images = [im]
         except Exception:
             images = []
-    for t in qr_texts_from_images(images):
+    found_qr = qr_texts_from_images(images)
+    # V1.7.0: an AT invoice whose code was not read at the usual size: the last page again, sharper, and its lower half
+    # enlarged (the code is small and usually at the bottom)
+    if ext == ".pdf" and not any(parse_at_qr(t) for t in found_qr) and re.search(r"atcud|processado por programa|certificado n|c[oó]digo qr", text or "", re.I):
+        try:
+            sharp = pdf_page_images_at(raw, page_count - 1, dpi=330)
+            extra = []
+            for im in sharp:
+                extra.append(im)
+                w, h = im.size
+                extra.append(im.crop((0, h // 2, w, h)).resize((w * 2, h)))
+            found_qr += [t for t in qr_texts_from_images(extra) if t not in found_qr]
+        except Exception:
+            pass
+    for t in found_qr:
         qrs.append(t)
         for parser in (parse_at_qr, parse_verifactu, parse_ticketbai, parse_swiss_qr, parse_epc_qr):
             r = parser(t)

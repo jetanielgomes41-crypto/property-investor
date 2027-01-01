@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.6.2"
+APP_VERSION = "1.7.0"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -496,6 +496,39 @@ def suggestion(found, comps, con):
 COMPANY_END = re.compile(r"\b(lda\.?|limitada|s\.?\s?a\.?|sa|unipessoal|s[àa]rl|ag|gmbh|sas|sarl|s\.?l\.?u?\.?|ltd\.?|llc|inc\.?|bv|srl)\s*$", re.I)
 
 
+NOT_A_NAME = re.compile(r"\.(pdf|jpe?g|png|docx?|xlsx?)\b|https?:|www\.|@|^p[aá]g(ina)?\.?\s*\d|^page\s*\d|\b(fatura|factura|invoice|recibo|receipt|nota de|"
+                        r"original|duplicado|triplicado|c[oó]pia|segunda via|2\.?[aª] via|documento|comprovativo|or[cç]amento|guia|processado por|"
+                        r"programa certificado|atcud|nif|nipc|contribuinte|data|date|total|iva|vat|cliente|client|exmo|exma|sr\.|sra\.|"
+                        r"morada|rua|avenida|av\.|telefone|tel\.|e-?mail)\b", re.I)
+
+
+def party_name_guess(text, filename, con):
+    """The name of the company that issued an invoice, from the top of its text: a line that ends like a company name
+    (Lda, S.A., Unipessoal) first, otherwise the first line that is not a title, a date, an address, the file name or
+    our own company. Empty when nothing looks like a name."""
+    stem = readers._plain(os.path.splitext(os.path.basename(filename or ""))[0]).strip()
+    own = [readers._plain(r[0]) for r in con.execute("SELECT name FROM companies") if r[0]]
+    lines = [re.sub(r"\s+", " ", l).strip(" .,-|") for l in (text or "").splitlines()]
+    lines = [l for l in lines if 3 <= len(l) <= 70][:14]
+
+    def ok(l):
+        pl = readers._plain(l).strip()
+        if not pl or (len(stem) >= 4 and (pl == stem or stem in pl or pl in stem)):
+            return False
+        if any(o and (o in pl or pl in o) for o in own):
+            return False
+        if NOT_A_NAME.search(l) or re.search(r"\d{4}", l) or sum(ch.isdigit() for ch in l) > 3:
+            return False
+        return sum(ch.isalpha() for ch in l) >= 3
+    for l in lines:
+        if COMPANY_END.search(l) and ok(l):
+            return l[:60]
+    for l in lines[:6]:
+        if ok(l) and len(l.split()) <= 7:
+            return l[:60]
+    return ""
+
+
 def name_from_text(lines):
     """A company name printed at the top of the invoice text, used when no register gives one."""
     for line in lines[:6]:
@@ -597,6 +630,7 @@ def prop_suggestion(r, filename, sug, con):
     its dates. The property is found from the matrix article, the land registry number, the reference or the address."""
     found = r.get("found") or {}
     prop = found.get("prop") or {}
+    guessed = False
     # V2.2: every file is a document of a process. An invoice (AT QR code) issued by the agency is the commission
     # invoice; any other invoice waits for a human to say what it is. Business accounting lives in Invoice Archive.
     if not prop.get("prop_type") and path_hint.get(filename):
@@ -647,9 +681,12 @@ def prop_suggestion(r, filename, sug, con):
         if was_invoice:                               # keep who issued it, the invoice number and the amount
             sug["party_name"] = sug["party_short"] = sug.get("party_short") or sug.get("party_name") or ""
             sug["number"] = sug["number"] or (r.get("found") or {}).get("number") or ""
+            guessed = False
             if sug["doc_type"] == "despesa" and not sug["party_short"]:     # the supplier: its name on top of the invoice
-                first = next((l.strip() for l in (r.get("text") or "").splitlines() if len(l.strip()) > 2), "")
-                sug["party_name"] = sug["party_short"] = first[:60] if not re.search(r"\d{4}", first) else ""
+                # V1.7.0: never the file name, a title, a web address or a date printed at the top of the page
+                g = party_name_guess(r.get("text") or "", filename, con)
+                sug["party_name"] = sug["party_short"] = g
+                guessed = bool(g)
             if sug["doc_type"] == "despesa":
                 sug["exp_cat"] = core.guess_exp_cat(dict(sug, note=(r.get("text") or "")[:600]))
             if sug["doc_type"] == "fatura_comissao" and not sug["party_short"] and sug.get("property_id"):
@@ -665,7 +702,7 @@ def prop_suggestion(r, filename, sug, con):
             sug["party_name"] = sug["party_short"] = ""
         if sug["doc_type"] == "comprovativo":
             transfer_suggestion(sug, r.get("text") or "", con)
-        sug["guessed"] = False
+        sug["guessed"] = bool(was_invoice and guessed)
         # Sure enough to file without asking: the process is known for certain, and the kind of document is clear
         # (its title or file name says it, a photo, or an invoice with its tax QR code).
         structured = (r.get("found") or {}).get("source") in ("at_qr", "es_qr", "swiss_qr", "facturx")
@@ -2226,6 +2263,26 @@ def party_save_api():
         return jsonify(core.party_save(b.get("key") or "", b.get("name"), b.get("legal"), b.get("tax"), b.get("apply", True) is not False))
     except ValueError as e:
         return err(str(e))
+
+
+@app.route("/api/parties/duplicates")
+def party_dups_api():
+    return jsonify(core.party_duplicates())
+
+
+@app.route("/api/parties/merge", methods=["POST"])
+def party_merge_api():
+    b = request.get_json(force=True) or {}
+    try:
+        return jsonify(core.party_merge(b.get("uids") or [], b.get("name"), b.get("tax"), b.get("legal")))
+    except ValueError as e:
+        return err(str(e))
+
+
+@app.route("/api/parties/not-duplicate", methods=["POST"])
+def party_notdup_api():
+    core.party_not_duplicate(str((request.get_json(force=True) or {}).get("sig") or ""))
+    return jsonify(ok=True)
 
 
 @app.route("/api/suppliers", methods=["POST"])

@@ -1462,8 +1462,9 @@ def known_parties(con):
     except sqlite3.Error:
         pass
     # invoices, payment receipts and documents kept in someone's folder: the most recent name wins
+    # V1.7.0: invoices filed in a process (expense, commission invoice, payment proof) count too: most are filed there
     for r in rows(con.execute("SELECT party_name, party_tax, category, doc_date FROM documents WHERE removed=0 "
-                              "AND family IN ('invoice','payment','partydoc') AND party_name<>'' ORDER BY doc_date")):
+                              "AND family IN ('invoice','payment','partydoc','property') AND COALESCE(party_name,'')<>'' ORDER BY doc_date")):
         add(r["party_name"], r["party_tax"], r["category"] if r.get("category") else "")
     for r in rows(con.execute("SELECT tax_key, short_name, legal_name FROM suppliers")):
         name = r["short_name"] or r["legal_name"] or ""
@@ -6561,6 +6562,9 @@ def parties_list():
     con = db()
     try:
         docs = rows(con.execute("SELECT id, kind, party_tax, party_name, total, doc_date FROM documents WHERE removed=0 AND family='invoice'"))
+        # V1.7.0: payment proofs and documents kept in a client's or supplier's folder make that name known too (no amounts)
+        docs += [dict(d, total=0, count0=True) for d in rows(con.execute("SELECT id, kind, party_tax, party_name, '' AS total, doc_date FROM documents "
+                                                                         "WHERE removed=0 AND family IN ('payment','partydoc') AND COALESCE(party_name,'')<>''"))]
         sup = {r["tax_key"]: r for r in rows(con.execute("SELECT * FROM suppliers"))}
     finally:
         con.close()
@@ -6576,7 +6580,7 @@ def parties_list():
         nm = (d.get("party_name") or "").strip()
         if nm:
             g["names"][nm] = g["names"].get(nm, 0) + 1
-        g["count"] += 1
+        g["count"] += 0 if d.get("count0") else 1
         g["total"] += _num(d.get("total")) or 0
         g["last"] = max(g["last"], d.get("doc_date") or "")
         g["kinds"].add(d.get("kind"))
@@ -6623,5 +6627,151 @@ def party_save(key, name, legal="", tax="", apply=True):
             log(con, None, "party_changed", {"key": key, "name": name, "tax": tax, "invoices": len(mine) if apply else 0, "user": current_user()})
             con.commit()
             return {"changed": len(mine) if apply else 0, "key": _party_key(tax, name)}
+        finally:
+            con.close()
+
+
+# ---------------------------------------------------------------- V1.7.0: the same client or supplier saved twice
+_SUFFIX = re.compile(r"\b(lda|limitada|sa|s a|unipessoal|sgps|sociedade|soc|cia|companhia|e filhos|filhos|herdeiros|crl|eireli|sl|ltd|gmbh|sarl|sas)\b")
+
+
+def _merge_name_key(name):
+    """A name without its company ending, accents, punctuation and spaces: 'Construções Ribeira, Lda.' = 'construcoes ribeira'."""
+    p = re.sub(r"[^a-z0-9 ]", " ", plain(name or ""))
+    p = _SUFFIX.sub(" ", p)
+    return re.sub(r"\s+", "", p)
+
+
+def party_duplicates():
+    """Groups of suppliers, clients and people that are one and the same: the same NIF under different names, or the
+    same name (with or without Lda, accents, capitals) saved with and without a NIF or twice. Groups marked as
+    different are left out."""
+    s = get_settings()
+    not_dups = set(s.get("party_not_dups") or [])
+    items = [dict(x, src="party", uid="p:" + x["key"]) for x in parties_list()]
+    con = db()
+    try:
+        pp = rows(con.execute("SELECT id, name, tax, phone, email FROM people"))
+        links = {r[0]: r[1] for r in con.execute("SELECT person_id, COUNT(*) FROM process_people GROUP BY person_id")}
+        for r in con.execute("SELECT owner_id FROM rentals UNION ALL SELECT tenant_id FROM rentals"):
+            if r[0]:
+                links[r[0]] = links.get(r[0], 0) + 1
+    finally:
+        con.close()
+    for p in pp:
+        t = normalize_tax(p.get("tax") or "")
+        items.append({"src": "person", "uid": "h:%d" % p["id"], "id": p["id"], "name": p.get("name") or "", "tax": t["display"] if t else (p.get("tax") or ""),
+                      "count": links.get(p["id"], 0), "other_names": [], "phone": p.get("phone") or "", "email": p.get("email") or ""})
+    parent = list(range(len(items)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    by = {}
+    for i, it in enumerate(items):
+        t = normalize_tax(it.get("tax") or "")
+        keys = (["T" + t["key"]] if t else []) + ["N" + k for k in {_merge_name_key(n) for n in [it["name"]] + (it.get("other_names") or [])} if len(k) >= 3]
+        for k in keys:
+            if k in by:
+                parent[find(i)] = find(by[k])
+            else:
+                by[k] = i
+    groups = {}
+    for i, it in enumerate(items):
+        groups.setdefault(find(i), []).append(it)
+    out = []
+    for g in groups.values():
+        taxes = {normalize_tax(x["tax"])["key"] for x in g if normalize_tax(x.get("tax") or "")}
+        if len(taxes) > 1:                      # two different NIFs are two different companies, even with one name
+            continue
+        sig = "|".join(sorted(x["uid"] for x in g))
+        if sig in not_dups:
+            continue
+        one_name = len({_merge_name_key(n) for x in g for n in [x["name"]] + (x.get("other_names") or [])}) == 1
+        srcs = [x["src"] for x in g]
+        if one_name and len(srcs) == len(set(srcs)):      # one client seen once as a person and once on invoices: nothing to join
+            continue
+        if len(g) > 1 or any(x.get("other_names") for x in g):
+            g.sort(key=lambda x: (-(bool(x.get("tax"))), -(x["src"] == "person"), -(x.get("count") or 0)))
+            names = []
+            for x in g:
+                for n in [x["name"]] + (x.get("other_names") or []):
+                    if n and n not in names:
+                        names.append(n)
+            out.append({"sig": sig, "members": g, "names": names, "tax": next((x["tax"] for x in g if x.get("tax")), "")})
+    out.sort(key=lambda x: plain(x["names"][0] if x["names"] else ""))
+    return out
+
+
+def party_not_duplicate(sig):
+    s = get_settings()
+    lst = [x for x in (s.get("party_not_dups") or []) if x != sig] + [sig]
+    s["party_not_dups"] = lst[-500:]
+    save_settings(s)
+
+
+def party_merge(uids, name, tax="", legal=""):
+    """Makes one official client or supplier of several: every invoice, payment proof, party document and process
+    expense of any of them takes the official name and NIF, the saved supplier records become one, and people saved
+    twice become one person (their processes, rentals and owner reports follow). Files keep their names on disk."""
+    name, legal, tax = str(name or "").strip()[:80], str(legal or "").strip()[:200], str(tax or "").strip()
+    if not name:
+        raise ValueError("err_party")
+    nt = normalize_tax(tax) if tax else None
+    if tax and not nt:
+        raise ValueError("err_tax")
+    items = {x["uid"]: x for g in party_duplicates() for x in g["members"]}
+    items.update({("p:" + x["key"]): dict(x, src="party", uid="p:" + x["key"]) for x in parties_list()})
+    chosen = [items[u] for u in uids if u in items]
+    with lock:
+        con = db()
+        try:
+            for r in rows(con.execute("SELECT id, name, tax FROM people")):
+                items.setdefault("h:%d" % r["id"], {"src": "person", "id": r["id"], "name": r["name"], "tax": r["tax"]})
+            chosen = [items[u] for u in uids if u in items]
+            if len(chosen) < 1:
+                raise ValueError("err_party")
+            keys = {x["key"] for x in chosen if x["src"] == "party"}
+            names = {_merge_name_key(n) for x in chosen for n in [x.get("name") or ""] + (x.get("other_names") or []) if n}
+            taxes = {normalize_tax(x.get("tax") or "")["key"] for x in chosen if normalize_tax(x.get("tax") or "")}
+            disp = nt["display"] if nt else ""
+            n_docs = 0
+            for d in rows(con.execute("SELECT id, party_tax, party_name FROM documents WHERE removed=0 AND (COALESCE(party_name,'')<>'' OR COALESCE(party_tax,'')<>'')")):
+                t = normalize_tax(d.get("party_tax") or "")
+                hit = _party_key(d.get("party_tax"), d.get("party_name")) in keys or (t and t["key"] in taxes) or \
+                    (not t and _merge_name_key(d.get("party_name")) in names)
+                if hit:
+                    con.execute("UPDATE documents SET party_name=?, party_tax=?, updated_at=? WHERE id=?", (name, disp or (d.get("party_tax") or ""), now(), d["id"]))
+                    n_docs += 1
+            for e in rows(con.execute("SELECT id, supplier, supplier_tax FROM expenses WHERE COALESCE(supplier,'')<>''")):
+                t = normalize_tax(e.get("supplier_tax") or "")
+                if (t and t["key"] in taxes) or (not t and _merge_name_key(e["supplier"]) in names):
+                    con.execute("UPDATE expenses SET supplier=?, supplier_tax=? WHERE id=?", (name, disp or (e.get("supplier_tax") or ""), e["id"]))
+            for tk in taxes:
+                if not nt or tk != nt["key"]:
+                    con.execute("DELETE FROM suppliers WHERE tax_key=?", (tk,))
+            if nt and (keys or taxes - {nt["key"]} or not any(x["src"] == "person" for x in chosen)):
+                save_supplier(con, nt["key"], legal_name=legal or None, short_name=name, country=nt["country"])
+            people = [x["id"] for x in chosen if x["src"] == "person"]
+            if people:
+                keep, rest = people[0], people[1:]
+                cur = rows(con.execute("SELECT * FROM people WHERE id IN (%s)" % ",".join("?" * len(people)), people))
+                best = {k: next((p.get(k) for p in sorted(cur, key=lambda p: p["id"] != keep) if p.get(k)), "") for k in ("phone", "email", "address", "note")}
+                con.execute("UPDATE people SET name=?, tax=?, phone=?, email=?, address=?, note=? WHERE id=?",
+                            (name, disp or next((p["tax"] for p in cur if p.get("tax")), ""), best["phone"], best["email"], best["address"], best["note"], keep))
+                for o in rest:
+                    for (pid, role) in con.execute("SELECT property_id, role FROM process_people WHERE person_id=?", (o,)).fetchall():
+                        if con.execute("SELECT 1 FROM process_people WHERE person_id=? AND property_id=? AND role=?", (keep, pid, role)).fetchone():
+                            con.execute("DELETE FROM process_people WHERE person_id=? AND property_id=? AND role=?", (o, pid, role))
+                    con.execute("UPDATE process_people SET person_id=? WHERE person_id=?", (keep, o))
+                    con.execute("UPDATE rentals SET owner_id=? WHERE owner_id=?", (keep, o))
+                    con.execute("UPDATE rentals SET tenant_id=? WHERE tenant_id=?", (keep, o))
+                    con.execute("UPDATE rental_reports SET owner_id=? WHERE owner_id=?", (keep, o))
+                    con.execute("DELETE FROM people WHERE id=?", (o,))
+            log(con, None, "party_merged", {"members": list(uids), "name": name, "tax": disp, "documents": n_docs, "people": len(people), "user": current_user()})
+            con.commit()
+            return {"documents": n_docs, "people": max(0, len(people) - 1)}
         finally:
             con.close()
