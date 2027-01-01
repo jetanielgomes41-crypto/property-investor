@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.7.2"
+APP_VERSION = "1.7.3"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -405,7 +405,7 @@ def suggestion(found, comps, con):
     s = {"company_id": None, "kind": "expense", "party_tax": "", "party_name": "", "party_short": "", "party_legal": "",
          "known": False, "doc_date": found.get("doc_date", ""), "number": found.get("number", ""), "total": found.get("total", ""),
          "vat": found.get("vat", ""), "currency": found.get("currency", ""), "atcud": found.get("atcud", ""), "source": found.get("source", "manual"),
-         "doc_type": core.doc_type_of(found.get("doc_type", ""))}
+         "doc_type": core.doc_type_of(found.get("doc_type", "")), "ref_number": found.get("ref_number", "")}
     issuer, buyer = found.get("issuer_tax", ""), found.get("buyer_tax", "")
     for c in comps:
         if c["tax_id"] and buyer and core.same_tax(c["tax_id"], buyer):

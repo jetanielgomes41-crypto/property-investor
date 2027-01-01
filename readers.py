@@ -310,12 +310,48 @@ def to_amount(txt):
     return _d(t)
 
 
+AT_NUM = r"\b(FT|FR|FS|NC|ND|RC|RG|VD|FA|FAC)\s?([A-Z0-9][A-Z0-9\-]{0,12})?\s?/\s?(\d{1,8})\b"
+
+
+def _num_key(n):
+    return re.sub(r"[^a-z0-9]", "", _plain(n or ""))
+
+
+def at_doc_code(text, number=""):
+    """FT, FR, FS, NC, ND or RC, from what is printed: the series code of the document's own number, else its title.
+    Empty when neither says it (the program does not guess)."""
+    m = re.match(r"\s*(FT|FR|FS|NC|ND|RC|RG|VD)\b", number or "", re.I)
+    if m:
+        return m.group(1).upper()
+    head = _plain(text or "")[:1500]
+    for code, pat in (("NC", r"nota\s+de\s+credito"), ("ND", r"nota\s+de\s+debito"), ("FR", r"fac?tura\s*[-/]?\s*recibo"),
+                      ("FS", r"fac?tura\s+simplificada"), ("FT", r"\bfac?tura\b"), ("RC", r"\brecibo\b")):
+        if re.search(pat, head):
+            return code
+    return ""
+
+
+def at_ref_numbers(text, own=""):
+    """The numbers of other invoices printed on a credit note, debit note or receipt (the ones it corrects or pays)."""
+    out, ownk = [], _num_key(own)
+    for m in re.finditer(AT_NUM, text or "", re.I):
+        if m.group(1).upper() in ("NC", "RC", "RG"):
+            continue
+        n = re.sub(r"\s+", " ", m.group(0)).strip().upper()
+        if _num_key(n) != ownk and _num_key(n) not in [_num_key(x) for x in out]:
+            out.append(n)
+    return out[:10]
+
+
 def parse_text(text):
     out = {"source": "text"}
-    m = re.search(r"(?:fatura(?:-recibo)?|factura|facture|invoice|rechnung|recibo|receipt)\s*(?:n\.?\s?[°ºo]?|no\.?|nr\.?|#|number|número)?\s*[:\-]?\s*"
+    m = re.search(r"(?:nota\s+de\s+cr[eé]dito|nota\s+de\s+d[eé]bito|fatura(?:-recibo)?|factura|facture|invoice|rechnung|recibo|receipt)\s*(?:n\.?\s?[°ºo]?|no\.?|nr\.?|#|number|número)?\s*[:\-]?\s*"
                   r"([A-Z]{1,6}\s?[A-Z0-9]{0,8}\s?/\s?\d{1,8}|[A-Z]{0,4}[\- ]?\d{3,}[\-/]?\d*)", text, re.I)
     if m:
         out["number"] = re.sub(r"\s+", " ", m.group(1)).strip()
+    m = re.search(AT_NUM, text or "", re.I)           # V1.7.3: a Portuguese series number (FT A/12, NC 2026/3) is the number itself
+    if m:
+        out["number"] = re.sub(r"\s+", " ", m.group(0)).strip()
     m = re.search(r"\b(\d{4})-(\d{2})-(\d{2})\b", text)
     if m:
         out["doc_date"] = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
@@ -350,6 +386,15 @@ def parse_text(text):
         for m in re.finditer(r"CHE[\s\-]?\d{3}[.\s]?\d{3}[.\s]?\d{3}", text):
             taxes.append(m.group(0))
     out["tax_candidates"] = taxes[:4]
+    # V1.7.3: the kind of Portuguese document (printed series code first, then the title) and the document it refers to
+    code = at_doc_code(text, out.get("number", ""))
+    if code:
+        out["doc_type"] = code
+    if code in ("NC", "ND", "RC", "RG"):
+        refs = at_ref_numbers(text, out.get("number", ""))
+        if refs:
+            out["ref_number"] = refs[0]
+            out["ref_numbers"] = refs
     first = [l.strip() for l in text.splitlines() if len(l.strip()) > 3][:6]
     out["header_lines"] = first
     return out

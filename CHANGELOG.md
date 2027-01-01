@@ -4,6 +4,18 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.7.3
+Main: the kind of invoice (fatura, fatura-recibo, fatura simplificada, nota de crédito, nota de débito, recibo) is kept and used, and a note or receipt is linked to the invoice it corrects or pays. The NIF box is no longer a second client search
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Fixed: the kind read from the AT QR code was lost when an invoice was filed from Entrada, so every paper went in as "Fatura" and a credit note counted as a positive cost. Now each is filed with its kind
+- The kind comes from the AT QR code; without it, from the series code of the number printed on the paper (FT, FR, FS, NC, ND, RC) or its title. Entrada shows it in a "Tipo de fatura" box (one per invoice in the batch table), and it can be changed
+- Nota de crédito and nota de débito: a box "Corrige a fatura" takes the number of the invoice they correct, read from the paper when it is printed there, with the same supplier's invoices offered. A credit note counts negative; in Faturas the invoice shows its notes and the net amount. The link is made in whichever order they are filed
+- Recibo: it proves a payment, so it is filed as a proof of payment and never counted as a second cost. With the invoice number ("Paga a fatura") the invoice is linked and marked paid
+- Fatura-recibo and fatura simplificada are filed as paid
+- The invoice edit window in Faturas has the kind and the linked invoice too
+- The NIF box is a plain box: no client list opens in it. A NIF that belongs to a saved client or supplier fills its name while you type
+- Batch table: the kind sits under the file name, and a short "2 em falta" (the full list on hover) replaces the long status, so every column and the remove button fit the screen
+
 ## V1.7.2
 Main: batch filling in Entrada redone (what you type is kept for every selected paper, each invoice keeps its own amount and date), and fields shown by kind of paper. Includes everything in V1.7.1
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

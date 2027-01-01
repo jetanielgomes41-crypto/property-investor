@@ -45,6 +45,8 @@ jobs:
         run: sh tools/js_check.sh
       - name: Clients and suppliers saved twice, supplier names
         run: python tools/party_test.py
+      - name: Invoice kinds, credit notes and receipts linked
+        run: python tools/kinds_test.py
       - name: Menus, windows and the Inbox names
         run: python tools/menu_test.py
       - name: Layout check

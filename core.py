@@ -466,6 +466,9 @@ def db(s=None):
         con.execute("ALTER TABLE documents ADD COLUMN media_id INTEGER")
     if "pays_id" not in dcols:                        # Property Investor V1.5.8: the invoice a payment receipt pays
         con.execute("ALTER TABLE documents ADD COLUMN pays_id INTEGER")
+    if "ref_number" not in dcols:                     # V1.7.3: the invoice a credit or debit note corrects (number, and the filed one)
+        con.execute("ALTER TABLE documents ADD COLUMN ref_number TEXT DEFAULT ''")
+        con.execute("ALTER TABLE documents ADD COLUMN ref_id INTEGER")
     if con.execute("PRAGMA user_version").fetchone()[0] < 2:      # V2.1.1: the "close and archive" task ticks itself
         for t in rows(con.execute("SELECT id, stage, title FROM tasks WHERE doc_type IS NULL OR doc_type=''")):
             k = task_doc(t["stage"], t["title"])
@@ -1065,6 +1068,65 @@ def validate_fields(f):
             f[k] = t
 
 
+def num_key(n):
+    """FT A/12 = ft a/12 = FTA/12: the same document number written differently."""
+    return re.sub(r"[^a-z0-9]", "", plain(n or ""))
+
+
+def find_by_number(con, company_id, number, party_tax="", party_name="", not_id=0):
+    """The filed invoice with this number, from the same supplier or client. None when not found or not sure."""
+    k = num_key(number)
+    if not k:
+        return None
+    hits = []
+    for r in rows(con.execute("SELECT id, number, party_tax, party_name, doc_type, kind FROM documents WHERE removed=0 AND family='invoice' "
+                              "AND company_id=? AND id<>?", (company_id, not_id or 0))):
+        if num_key(r["number"]) != k:
+            continue
+        if party_tax and r["party_tax"]:
+            if same_tax(party_tax, r["party_tax"]):
+                hits.append(r)
+        elif party_name and name_key(party_name) == name_key(r["party_name"] or ""):
+            hits.append(r)
+    return hits[0] if len(hits) == 1 else None
+
+
+REF_TYPES = ("credit_note", "debit_note")       # they correct an invoice; a receipt pays it (pays_id)
+
+
+def link_refs(con, doc_id):
+    """Links a credit or debit note to the invoice it corrects, a receipt to the invoice it pays, and, the other way round,
+    notes and receipts filed earlier to this invoice. Only by number and the same supplier or client: never a guess."""
+    d = con.execute("SELECT * FROM documents WHERE id=?", (doc_id,)).fetchone()
+    if not d:
+        return
+    d = dict(d)
+    if d.get("ref_number") and (d.get("doc_type") in REF_TYPES or d.get("family") == "payment"):
+        hit = find_by_number(con, d["company_id"], d["ref_number"], d["party_tax"], d["party_name"], d["id"])
+        if hit and d.get("family") == "payment":
+            if not d.get("pays_id"):
+                con.execute("UPDATE documents SET pays_id=? WHERE id=?", (hit["id"], doc_id))
+                con.execute("UPDATE documents SET paid=1, updated_at=? WHERE id=? AND family='invoice'", (now(), hit["id"]))
+                log(con, hit["id"], "paid_by", {"proof": doc_id})
+        elif hit:
+            con.execute("UPDATE documents SET ref_id=? WHERE id=?", (hit["id"], doc_id))
+    if d.get("family") == "invoice" and d.get("number"):
+        k = num_key(d["number"])
+        for r in rows(con.execute("SELECT id, family, ref_number, party_tax, party_name, pays_id FROM documents WHERE removed=0 AND company_id=? "
+                                  "AND id<>? AND ref_number<>'' AND (ref_id IS NULL OR ref_id=0)", (d["company_id"], doc_id))):
+            if num_key(r["ref_number"]) != k:
+                continue
+            same = same_tax(r["party_tax"], d["party_tax"]) if r["party_tax"] and d["party_tax"] else name_key(r["party_name"] or "") == name_key(d["party_name"] or "")
+            if not same:
+                continue
+            if r["family"] == "payment":
+                if not r["pays_id"]:
+                    con.execute("UPDATE documents SET pays_id=? WHERE id=?", (doc_id, r["id"]))
+                    con.execute("UPDATE documents SET paid=1 WHERE id=?", (doc_id,))
+            else:
+                con.execute("UPDATE documents SET ref_id=? WHERE id=?", (doc_id, r["id"]))
+
+
 def find_duplicates(con, company_id, party_tax, number, digest):
     out = rows(con.execute("SELECT id, rel_path FROM documents WHERE removed=0 AND sha256=?", (digest,)))
     if number:
@@ -1110,7 +1172,8 @@ def invoice_property(f):
     return pid
 
 
-INVOICE_PROP_TYPES = ("despesa", "fatura_comissao", "comprovativo")    # chosen in Entrada, filed in the accountant's tree
+INVOICE_PROP_TYPES = ("despesa", "fatura_comissao", "comprovativo")
+INV_KINDS = ("invoice", "invoice_receipt", "simplified", "credit_note", "debit_note", "receipt", "sale_slip")   # V1.7.3, Entrada    # chosen in Entrada, filed in the accountant's tree
 # A payment or transfer receipt is kept as family "payment": filed with the invoices (accountant's tree, the person's or
 # supplier's folder) but never counted in the totals, since the invoice it pays is already counted.
 
@@ -1121,7 +1184,15 @@ def as_invoice(f):
     g = dict(f)
     g["family"] = "invoice"
     g["kind"] = "income" if f.get("doc_type") == "fatura_comissao" else "expense"
-    g["doc_type"] = f.get("inv_doc_type") or "invoice"
+    # V1.7.3: the kind of invoice chosen or read (FT, FR, FS, NC, ND, RC); it was lost here before, so everything went in as FT
+    g["doc_type"] = doc_type_of(f.get("inv_doc_type") or f.get("inv_type_guess") or "invoice")
+    if g["doc_type"] not in INV_KINDS:
+        g["doc_type"] = "invoice"
+    if g["doc_type"] == "receipt" and f.get("doc_type") != "comprovativo":
+        g["family"] = "payment"                           # an AT receipt: proof that an invoice was paid, not a second cost
+        g["category"] = ""
+    if g["doc_type"] not in REF_TYPES and g["doc_type"] != "receipt":
+        g["ref_number"] = ""
     if f.get("doc_type") == "comprovativo":
         g["family"] = "payment"
         g["kind"] = "income" if f.get("pay_dir") == "in" else "expense"
@@ -1165,6 +1236,8 @@ def file_document(src_path, f, force=False):
     if f.get("family") == "property":
         return file_property_doc(src_path, f, force)
     s = fix_folder_lang(get_settings())
+    if f.get("family") in (None, "", "invoice") and doc_type_of(f.get("doc_type")) == "receipt":
+        f = dict(f, family="payment")                  # V1.7.3: a receipt proves a payment; its invoice is the cost
     validate_fields(f)
     if is_own(f.get("party_short") or f.get("party_name") or "", f.get("party_tax") or "") or (f.get("party_tax") and is_own("", f.get("party_tax"))):
         raise ValueError("err_party_own")             # V1.7.1: our own company cannot be the client or the supplier
@@ -1215,10 +1288,13 @@ def file_document(src_path, f, force=False):
                 "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (company["id"], f["kind"], f["doc_date"], str(f.get("number", "")).strip(), party_tax,
                  party, str(f.get("total", "")), str(f.get("currency", "")).upper(),
-                 str(f.get("vat", "")).replace(",", "."), str(f.get("category", "")).strip(), 1 if f.get("paid") else 0,
+                 str(f.get("vat", "")).replace(",", "."), str(f.get("category", "")).strip(),
+                 1 if f.get("paid") or doc_type_of(f.get("doc_type")) in ("invoice_receipt", "simplified", "sale_slip") else 0,
                  str(f.get("note", "")).strip(), rel, digest, os.path.basename(src_path), f.get("source", "manual"),
                  f.get("atcud", ""), now(), now(), rel2, doc_type_of(f.get("doc_type")), "payment" if f.get("family") == "payment" else "invoice", pid))
             doc_id = cur.lastrowid
+            if str(f.get("ref_number") or "").strip():
+                con.execute("UPDATE documents SET ref_number=? WHERE id=?", (str(f["ref_number"]).strip().upper(), doc_id))
             pays = _int(f.get("pays_id"))
             if f.get("family") == "payment" and pays:      # the invoice it pays is marked paid, and both are linked
                 con.execute("UPDATE documents SET pays_id=? WHERE id=?", (pays, doc_id))
@@ -1226,6 +1302,7 @@ def file_document(src_path, f, force=False):
                 log(con, pays, "paid_by", {"proof": doc_id})
             if rid:                                        # the management fee invoice of a rental
                 con.execute("UPDATE documents SET rental_id=? WHERE id=?", (rid, doc_id))
+            link_refs(con, doc_id)
             log(con, doc_id, "filed", {"file": rel, "file2": rel2, "sha256": digest, "from": os.path.basename(src_path), "forced_duplicate": bool(dups)})
             if pid and f["kind"] == "income":                # the commission invoice of a process
                 tick_tasks(con, pid, "fatura_comissao")
@@ -1299,6 +1376,8 @@ def update_document(doc_id, f):
             merged.update({k: v for k, v in f.items() if k in ("company_id", "kind", "doc_date", "number", "party_tax", "party_name",
                                                                  "total", "currency", "vat", "category", "paid", "note", "doc_type", "property_id")})
             merged["doc_type"] = doc_type_of(merged.get("doc_type"))
+            if merged["doc_type"] == "receipt" and old.get("family") == "invoice":     # V1.7.3: a receipt is a proof of payment
+                con.execute("UPDATE documents SET family='payment' WHERE id=?", (doc_id,))
             merged["property_id"] = invoice_property(merged)
             merged["party_short"] = merged["party_name"]
             validate_fields(merged)
@@ -1339,6 +1418,12 @@ def update_document(doc_id, f):
                          merged["party_name"], str(merged.get("total", "")), str(merged.get("currency", "")).upper(), str(merged.get("vat", "")),
                          merged.get("category", ""), 1 if merged.get("paid") else 0, merged.get("note", ""), rel, rel2, now(),
                          merged["doc_type"], merged["property_id"], doc_id))
+            if "ref_number" in f:                              # V1.7.3: the invoice a note corrects or a receipt pays
+                refn = str(f.get("ref_number") or "").strip().upper()
+                if refn != (old.get("ref_number") or ""):
+                    con.execute("UPDATE documents SET ref_number=?, ref_id=NULL WHERE id=?", (refn, doc_id))
+                    changes["ref_number"] = [old.get("ref_number") or "", refn]
+            link_refs(con, doc_id)
             if changes:
                 log(con, doc_id, "edited", changes)
             con.commit()
@@ -4190,9 +4275,16 @@ def list_invoices(date_from="", date_to="", kind="", pid=None, q="", company_id=
         for r in con.execute("SELECT id, pays_id FROM documents WHERE removed=0 AND family='payment' AND pays_id>0"):
             proofs.setdefault(r[1], r[0])
         nums = {r[0]: r[1] for r in con.execute("SELECT id, number FROM documents WHERE id IN (SELECT pays_id FROM documents WHERE family='payment' AND pays_id>0)")}
+        notes = {}                                       # V1.7.3: credit and debit notes that correct each invoice
+        for r in con.execute("SELECT id, ref_id, number, doc_type, total FROM documents WHERE removed=0 AND ref_id>0"):
+            notes.setdefault(r[0 + 1], []).append({"id": r[0], "number": r[2], "doc_type": r[3], "amount": signed_total({"total": r[4], "doc_type": r[3]})})
     finally:
         con.close()
     for d in out:
+        d["notes"] = notes.get(d["id"], [])
+        if d["notes"] and d.get("total"):
+            base = signed_total(d) or 0
+            d["net"] = round(base + sum(n["amount"] or 0 for n in d["notes"]), 2)
         d["is_payment"] = d.get("family") == "payment"
         d["proof_id"] = proofs.get(d["id"])
         d["pays_number"] = nums.get(d.get("pays_id")) if d["is_payment"] else None

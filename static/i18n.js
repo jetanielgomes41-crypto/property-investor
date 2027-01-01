@@ -2117,3 +2117,17 @@ Object.assign(T.es, {qb_mixed: "La selección tiene papeles de tipos distintos. 
   qb_party: "Cliente o proveedor", qb_photos_by: "Hechas por", qb_photos_help: "Las fotos solo necesitan el proceso (y quién las hizo). La fecha viene de la cámara.", qb_docs_help: "Lo que elija aquí vale para todos. La fecha y la validez de cada uno están en la tabla."});
 Object.assign(T.pt, {q_date_auto: "Data do ficheiro, não lida no documento"}); Object.assign(T.en, {q_date_auto: "The file's date, not read on the document"});
 Object.assign(T.fr, {q_date_auto: "Date du fichier, non lue sur le document"}); Object.assign(T.es, {q_date_auto: "Fecha del archivo, no leída en el documento"});
+Object.assign(T.pt, {inv_dkind: "Tipo de fatura", inv_ref_ph: "Refere-se a (FT ...)", inv_ref_fixes: "Corrige a fatura", inv_ref_pays: "Paga a fatura", inv_ref_missing: "Essa fatura ainda não está no arquivo: fica ligada quando for arquivada", inv_net: "Líquido",
+  inv_receipt_help: "Um recibo prova o pagamento de uma fatura: não conta como segunda despesa. Com o número da fatura, ela fica marcada como paga.",
+  inv_credit_help: "Uma nota de crédito desconta na fatura que corrige: conta como valor negativo, e a fatura mostra o valor líquido."});
+Object.assign(T.en, {inv_dkind: "Invoice type", inv_ref_ph: "Refers to (FT ...)", inv_ref_fixes: "Corrects invoice", inv_ref_pays: "Pays invoice", inv_ref_missing: "That invoice is not in the archive yet: they link once it is filed", inv_net: "Net",
+  inv_receipt_help: "A receipt proves an invoice was paid: it does not count as a second cost. With the invoice number, that invoice is marked paid.",
+  inv_credit_help: "A credit note is taken off the invoice it corrects: it counts negative, and the invoice shows the net amount."});
+Object.assign(T.fr, {inv_dkind: "Type de facture", inv_ref_ph: "Se réfère à (FT ...)", inv_ref_fixes: "Corrige la facture", inv_ref_pays: "Paie la facture", inv_ref_missing: "Cette facture n'est pas encore archivée : le lien se fait à son classement", inv_net: "Net",
+  inv_receipt_help: "Un reçu prouve le paiement d'une facture : il ne compte pas comme une deuxième dépense. Avec le numéro, la facture est marquée payée.",
+  inv_credit_help: "Une note de crédit se déduit de la facture qu'elle corrige : elle compte en négatif, et la facture montre le montant net."});
+Object.assign(T.es, {inv_dkind: "Tipo de factura", inv_ref_ph: "Se refiere a (FT ...)", inv_ref_fixes: "Corrige la factura", inv_ref_pays: "Paga la factura", inv_ref_missing: "Esa factura aún no está archivada: se enlazan al archivarla", inv_net: "Neto",
+  inv_receipt_help: "Un recibo prueba el pago de una factura: no cuenta como segundo gasto. Con el número, la factura queda pagada.",
+  inv_credit_help: "Una nota de crédito se descuenta de la factura que corrige: cuenta en negativo y la factura muestra el neto."});
+Object.assign(T.pt, {q_missing_n: "{n} em falta"}); Object.assign(T.en, {q_missing_n: "{n} missing"});
+Object.assign(T.fr, {q_missing_n: "{n} manquants"}); Object.assign(T.es, {q_missing_n: "faltan {n}"});
