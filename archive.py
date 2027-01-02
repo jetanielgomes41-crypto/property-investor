@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.8.1"
+APP_VERSION = "1.8.2"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -1097,6 +1097,13 @@ def update_candidates():
     """Update zips of a newer version than this one. The newest first."""
     import zipfile
     found, mine = [], (STATUS.get("build") or current_build() or "0")
+    try:                                        # an update already installed, waiting for the restart, is not offered again
+        with open(os.path.join(core.APP_DIR, "update", "BUILD.txt"), encoding="utf-8") as f:
+            waiting = f.read().strip()
+        if re.fullmatch(r"\d{8}-\d{6}", waiting) and waiting > mine:
+            mine = waiting
+    except OSError:
+        pass
     for base in _update_dirs():
         try:
             names = os.listdir(base)
@@ -2998,8 +3005,10 @@ def export_api():
         return err(str(e))
     except (TypeError, KeyError):
         return err("err_company")
+    # V1.8.2: the accountant saved in Settings > Empresa (acc_name, acc_email) is the one the e-mail goes to
+    sc = core.get_settings().get("company") or {}
     return jsonify(path=r["path"], name=os.path.basename(r["path"]), count=r["count"], missing=r["missing"], cleared=r.get("cleared", 0),
-                   email=r["company"].get("accountant_email", ""), accountant=r["company"].get("accountant_name", ""))
+                   email=r["company"].get("accountant_email") or sc.get("acc_email", ""), accountant=r["company"].get("accountant_name") or sc.get("acc_name", ""))
 
 
 @app.route("/api/export/preview", methods=["POST"])

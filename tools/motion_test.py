@@ -63,6 +63,24 @@ async def main():
             ok("a newer update zip in Downloads is offered when the program opens", await pg.is_visible("#updGo"))
             # About
             await pg.click("#updLater"); await pg.wait_for_timeout(200)
+            await pg.evaluate("updShown = ''; updCheck(false)"); await pg.wait_for_timeout(700)
+            ok("after 'Mais tarde' the same update is not offered again while the program is open", not await pg.is_visible("#updGo"))
+            with zipfile.ZipFile(os.path.join(home, "Downloads", "PropertyInvestor-V9.1.0-UPDATE-Windows.zip"), "w") as z:
+                z.writestr("archive.py", arch.replace('APP_VERSION = "9.', 'APP_VERSION = "9.1', 1)); z.writestr("BUILD.txt", "29990201-000000\n")
+            await pg.evaluate("window.dispatchEvent(new Event('focus'))"); await pg.wait_for_timeout(900)
+            ok("a newer zip downloaded while the program is open is offered (Downloads)", await pg.is_visible("#updGo") and "9.1" in await pg.inner_text("#modalBox"))
+            await pg.click("#updLater"); await pg.wait_for_timeout(200)
+            # menus at 125% screen size stay inside the window
+            await pg.evaluate("document.body.style.zoom = '1.25'; show('invoices')"); await pg.wait_for_timeout(600)
+            await pg.evaluate("[...document.querySelectorAll('#v-invoices button')].find(b => /Exportar e importar/.test(b.textContent)).click()"); await pg.wait_for_timeout(300)
+            inside = await pg.evaluate("(() => { const m = $('ctxm'); if (!m || m.style.display !== 'block') return 'not open'; const r = m.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 ? true : [r.left, r.right, r.bottom, innerWidth, innerHeight]; })()")
+            bb = await pg.locator("#ctxm button", has_text="contabilista").first.bounding_box()
+            print("   ", inside, bb)
+            inside = inside is True and bb is not None and bb["x"] >= 0 and bb["x"] + bb["width"] <= 1536 and bb["y"] + bb["height"] <= 864
+            ok("at 125% screen size the menu opens inside the window", inside)
+            await pg.evaluate("[...document.querySelectorAll('#ctxm button')].find(b => /contabilista/.test(b.textContent)).click()"); await pg.wait_for_timeout(500)
+            ok("and its entry opens the page", await pg.evaluate("curView") == "export")
+            await pg.evaluate("document.body.style.zoom = ''")
             await pg.evaluate("aboutOpen()"); await pg.wait_for_timeout(500)
             ok("About: name, maker and copyright", await pg.is_visible("#aboutCard") and "EIGER VISUALS" in await pg.inner_text("#aboutCard"))
             await pg.click("#aboutCard button"); await pg.wait_for_timeout(500)

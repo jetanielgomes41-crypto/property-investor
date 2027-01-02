@@ -632,7 +632,7 @@ var of=window.fetch,pend=0,showT=0,capT=0,idleT=0,t0=Date.now(),gone=false;
 function line(on){var t=document.getElementById("topline");if(!t){t=document.createElement("div");t.id="topline";t.innerHTML="<i></i>";document.body.appendChild(t)}t.style.display=on?"block":"none"}
 function hideSplash(){if(gone)return;gone=true;var s=document.getElementById("splash");if(!s)return;var w=Math.max(0,450-(Date.now()-t0));setTimeout(function(){s.classList.add("out");setTimeout(function(){s.style.display="none"},400)},w)}
 window.__hideSplash=hideSplash;setTimeout(hideSplash,6000);
-window.fetch=function(u){var quiet=typeof u==="string"&&/\/api\/(inbox\/list|state\/ping|notify)/.test(u);if(!quiet){pend++;clearTimeout(idleT);if(pend===1){showT=setTimeout(function(){line(true)},250);capT=setTimeout(function(){line(false)},20000)}}
+window.fetch=function(u){var quiet=typeof u==="string"&&/\/api\/(inbox\/list|state\/ping|notify|update\/found)/.test(u);if(!quiet){pend++;clearTimeout(idleT);if(pend===1){showT=setTimeout(function(){line(true)},250);capT=setTimeout(function(){line(false)},20000)}}
 var fin=function(){if(quiet)return;pend=Math.max(0,pend-1);if(!pend){clearTimeout(showT);clearTimeout(capT);line(false);idleT=setTimeout(function(){if(!pend&&document.readyState==="complete")hideSplash()},350)}};
 var p;try{p=of.apply(this,arguments)}catch(e){fin();throw e}p.then(fin,fin);return p};
 })();
@@ -6639,10 +6639,11 @@ $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
 function ctxShow(ev, html, anchor) {
   let m = $("ctxm"); if (!m) { m = document.createElement("div"); m.id = "ctxm"; document.body.appendChild(m); }
   m.innerHTML = html; m.style.display = "block"; m._anchor = anchor || null;
-  const w = m.offsetWidth, h = m.offsetHeight;
+  /* V1.8.2: the screen size setting zooms the page; a box placed by screen position is drawn at that position times the zoom */
+  const z = bodyZoom(), w = m.offsetWidth * z, h = m.offsetHeight * z;
   let x = ev.clientX, y = ev.clientY;
   if (anchor) { const r = anchor.getBoundingClientRect(); x = r.right - w; y = r.bottom + 4; if (x < 8) x = r.left; if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 4); }
-  m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px"; m.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+  m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) / z + "px"; m.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) / z + "px";
 }
 function ctxHide() { const m = $("ctxm"); if (m) { m.style.display = "none"; m._anchor = null; } }
 function ctxHtml(items) {
@@ -6723,14 +6724,25 @@ async function licToggle() {
   p.style.display = "block";
 }
 /* an update zip waiting in Downloads, Desktop or Documents (also in OneDrive and iCloud) */
+/* V1.8.2: also while the program is open: a zip downloaded now (Downloads first) is offered within half a minute,
+   and at once when the window comes back to the front */
+let updShown = "", updBusy = false;
+setInterval(() => { if (!document.hidden && typeof needSetup === "function" && !needSetup()) updCheck(false); }, 30000);
+window.addEventListener("focus", () => { if (typeof needSetup === "function" && !needSetup()) updCheck(false); });
 async function updCheck(manual) {
+  if (updBusy) return; updBusy = true;
+  try { await updCheck0(manual); } finally { updBusy = false; }
+}
+async function updCheck0(manual) {
   let j; try { j = await api("/api/update/found"); } catch (e) { return; }
   const f = (j.found || [])[0];
   if (!f) {
     if (manual) { toast(t("upd_none")); const l = $("updLooked"); if (l) l.textContent = t("upd_looked") + ": " + (j.looked || []).join("  |  "); }
     return;
   }
-  if (!manual) { try { if (sessionStorage.getItem("pi_upd_later") === f.build) return; } catch (e) {} }
+  if (!manual) { try { if (sessionStorage.getItem("pi_upd_later") === f.build) return; } catch (e) {}
+    if ($("modal").style.display === "flex" || updShown === f.build) return; }     // never over a window the person is using, never twice
+  updShown = f.build;
   modal(`<h2>${esc(t("upd_ready").replace("{v}", "V" + f.version))}</h2><p class="muted small">${esc(f.name)} (${esc(f.folder)})</p>
     <div class="actions"><button class="btn" id="updGo">${t("upd_now")}</button><button class="btn ghost" id="updLater">${t("upd_later")}</button></div>`);
   $("updLater").onclick = () => { try { sessionStorage.setItem("pi_upd_later", f.build); } catch (e) {} closeModal(); };

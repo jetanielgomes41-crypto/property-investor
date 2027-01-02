@@ -4,6 +4,13 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.8.2
+Main: a new update is offered while the program is open, menus in the right place at every screen size, and the accountant's e-mail is used
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- While the program is open it looks every 30 seconds (and each time the window comes back to the front) for a newer UPDATE zip, Downloads first, then Desktop and Documents (also inside OneDrive and iCloud). A zip downloaded now is offered within half a minute: Install now or Later. Later is kept until the program is closed; an update already installed and waiting for the restart is not offered again
+- Fixed: with the screen size setting above 100% (125%, 140%) the menus opened off to the right or below the window, so entries such as "Enviar ao contabilista" could not be clicked. They now open under their button, inside the window
+- Fixed: the e-mail to the accountant did not use the accountant saved in Settings > Empresa. It does now (name and address)
+
 ## V1.8.1
 Main: Enviar ao contabilista fixed
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
