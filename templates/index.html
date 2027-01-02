@@ -4792,7 +4792,13 @@ async function verify() {
 
 /* ---------------------------------------------------------------- export */
 let EX = null;
+/* V1.8.1: if drawing this page fails, say so on the page instead of leaving buttons that do nothing */
 function renderExport() {
+  try { renderExport0(); }
+  catch (e) { console.error(e); $("exportPage").innerHTML = `<div class="card"><h2>${t("exp_title")}</h2><div class="notice">${esc(t("exp_broken"))}</div><p class="muted small">${esc(String(e && e.message || e))}</p>
+    <div class="actions"><button class="btn" onclick="EX = null; renderExport()">${t("try_again")}</button><button class="btn ghost" onclick="show('invoices')">${t("back")}</button></div></div>`; }
+}
+function renderExport0() {
   const now = new Date();
   const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   if (!EX) EX = {company: S.companies[0] ? S.companies[0].id : "", mode: "month", year: prev.getFullYear(), month: prev.getMonth() + 1, quarter: Math.floor(prev.getMonth() / 3) + 1,
@@ -4855,7 +4861,10 @@ function period() {
 async function exportPreview() {
   const [a, b] = period();
   if (!a || !b || !EX.company) { $("x_prev").textContent = ""; return; }
-  const r = await api("/api/export/preview", {company: EX.company, from: a, to: b, kind: EX.kind, unsent_only: EX.unsent});
+  let r;
+  try { r = await api("/api/export/preview", {company: EX.company, from: a, to: b, kind: EX.kind, unsent_only: EX.unsent}); }
+  catch (e) { if ($("x_prev")) $("x_prev").innerHTML = `<span style="color:var(--red)">${esc(t(e.message || "err_generic"))}</span>`; return; }
+  if (!$("x_prev")) return;
   $("x_prev").innerHTML = `<span class="big">${r.count}</span> &nbsp;${t("exp_found")}` +
     (r.totals && r.totals.length ? "<br>" + r.totals.map(x => `${t(x.kind)}: ${fmtMoney(x.sum)} ${esc(x.currency)}`).join(" &nbsp;|&nbsp; ") : "") +
     (r.waiting ? `<div class="notice same" style="margin-top:12px">${esc(t("exp_waiting").replace("{n}", r.waiting))}</div>` : "");
@@ -4873,9 +4882,10 @@ async function makeZip() {
       ${r.cleared ? `<p>${esc(t("exp_cleared").replace("{n}", r.cleared))}</p>` : ""}
       <div class="btns"><button class="btn small" id="z_show">${t("show_folder")}</button>
       <button class="btn ghost small" id="z_mail">${t("exp_mail")}${r.accountant ? ": " + esc(r.accountant) : ""}</button></div>
-      <p class="muted small">${t("exp_mail_note")}</p>`;
+      <p class="muted small">${t("exp_mail_note")}</p>
+      ${r.email ? "" : `<div class="notice" style="margin-top:8px">${t("exp_no_email")} <a href="#" onclick="event.preventDefault(); show('settings'); setTabGo('company')">${t("exp_no_email_go")}</a></div>`}`;
     $("z_show").onclick = () => api("/api/open", {path: r.path, reveal: true}).catch(fail);
-    $("z_mail").onclick = () => { api("/api/mail", {to: r.email, subject, body}); api("/api/open", {path: r.path, reveal: true}).catch(() => {}); };
+    $("z_mail").onclick = () => { api("/api/mail", {to: r.email || "", subject, body}).catch(fail); api("/api/open", {path: r.path, reveal: true}).catch(() => {}); };
   } catch (e) { fail(e); }
 }
 
@@ -6702,7 +6712,7 @@ function busyRun(btn, fn) {
   btn.classList.add("working"); btn.setAttribute("aria-busy", "true");
   return Promise.resolve().then(fn).finally(() => { btn.classList.remove("working"); btn.removeAttribute("aria-busy"); });
 }
-["backup", "verify", "qFileNow", "expXlsx", "dossier", "zipDocs", "exportPreview", "makeZip", "registerXlsx", "ivExcel", "ivZip"].forEach(name => {
+["backup", "verify", "qFileNow", "expXlsx", "dossier", "zipDocs", "makeZip", "registerXlsx", "ivExcel", "ivZip"].forEach(name => {
   const f = window[name]; if (typeof f !== "function") return;
   window[name] = function () { const ev = window.event, b = ev && ev.target && ev.target.closest ? ev.target.closest("button") : null, a = arguments; return busyRun(b, () => f.apply(this, a)); };
 });

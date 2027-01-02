@@ -52,6 +52,16 @@ out["nc"] = row(nc["id"]); out["ft"] = row(ft["id"]); out["rc"] = row(rc["id"]);
 L = {d["id"]: d for d in core.list_invoices()}
 out["ft_net"] = L[ft["id"]].get("net"); out["ft_notes"] = [n["number"] for n in L[ft["id"]].get("notes", [])]
 out["nc_amount"] = L[nc["id"]]["amount"]; out["rc_is_payment"] = L[rc["id"]]["is_payment"]
+# V1.8.1: Enviar ao contabilista: the count, the zip, and the e-mail with no accountant address saved
+import archive
+archive.webbrowser.open = lambda u, *a, **k: out.setdefault("mailto", u) or True
+cl = archive.app.test_client()
+r = cl.post("/api/export/preview", json={"company": cid, "from": "2026-11-01", "to": "2026-11-30", "kind": "", "unsent_only": True})
+out["exp_preview"] = [r.status_code, r.get_json().get("count")]
+r = cl.post("/api/export", json={"company": cid, "from": "2026-11-01", "to": "2026-11-30", "kind": "", "lang": "pt", "label": "2026-11", "unsent_only": True, "clear_after": False})
+out["exp_zip"] = [r.status_code, (r.get_json() or {}).get("count"), os.path.isfile((r.get_json() or {}).get("path") or "")]
+r = cl.post("/api/mail", json={"to": None, "subject": "Faturas", "body": "Em anexo"})
+out["exp_mail"] = [r.status_code, out.get("mailto", "")[:20]]
 print("OUT", json.dumps(out, ensure_ascii=False))
 '''
 def main():
@@ -80,5 +90,8 @@ def main():
     ck(o["search"] == [True, True, True, True, False], "search ignores capitals, spaces and signs in numbers and NIFs")
     if o["docs_search"] is not None:
         ck("FT A/100" in o["docs_search"], "the Documents search finds FT A/100 by typing fta100")
+    ck(o["exp_preview"][0] == 200 and o["exp_preview"][1] >= 3, "Enviar ao contabilista: the count of the period")
+    ck(o["exp_zip"][0] == 200 and o["exp_zip"][2], "Enviar ao contabilista: the zip is made")
+    ck(o["exp_mail"][0] == 200 and o["exp_mail"][1].startswith("mailto:?subject"), "the e-mail opens even with no accountant address saved")
     sys.exit(1 if bad else 0)
 main()

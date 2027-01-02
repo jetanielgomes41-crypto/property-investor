@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.8.0"
+APP_VERSION = "1.8.1"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -3034,8 +3034,9 @@ def export_preview():
 def mail_api():
     import urllib.parse
     b = request.get_json() or {}
-    url = "mailto:" + urllib.parse.quote(b.get("to", "")) + "?" + urllib.parse.urlencode(
-        {"subject": b.get("subject", ""), "body": b.get("body", "")}, quote_via=urllib.parse.quote)
+    # V1.8.1: no accountant e-mail saved: the mail still opens, with subject and text, and the address is typed there
+    url = "mailto:" + urllib.parse.quote(str(b.get("to") or "")) + "?" + urllib.parse.urlencode(
+        {"subject": str(b.get("subject") or ""), "body": str(b.get("body") or "")}, quote_via=urllib.parse.quote)
     webbrowser.open(url)
     return jsonify(ok=True)
 

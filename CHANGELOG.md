@@ -4,6 +4,13 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.8.1
+Main: Enviar ao contabilista fixed
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Fixed: after the zip, "Enviar email ao contabilista" did nothing when no accountant e-mail was saved (the program failed on the empty address without saying so). The mail now opens with the subject and the text, the address is typed there, and the page says where to save the accountant's e-mail (Settings > Empresa)
+- The page now says so when something fails, instead of sitting still: the count of the period shows the error in red, and if the page itself cannot be drawn it shows the reason with "Tentar de novo" and "Voltar"
+- The preview count no longer disables the button that was clicked while it loads
+
 ## V1.8.0
 Main: motion and the maker's mark as in Production Studio, a waiting update offered when the program opens, one search rule in every box, and a credit note or receipt can refer to several invoices
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
