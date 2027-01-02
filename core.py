@@ -108,6 +108,7 @@ DEFAULT_SETTINGS = {
     "replace_char": "-",
     "folder_lang": "",               # language of the folder names; fixed at the first filing so folders never move
     "layout": 2,                     # 2 = Contabilidade + Fornecedores/Clientes
+    "motion": "Subtle",              # V1.8.0: Off, Subtle or Full; the system's "animations off" always wins
     "date_format": "DMY",            # DMY 31/12/2026, MDY 12/31/2026, YMD 2026-12-31: screen and file names
     "month_folder": "number_name",   # number_name: "11. Novembro" (calendar order); name: "Novembro"
     "month_folders_v": 2,            # Property Investor starts with numbered month folders, nothing to move
@@ -407,6 +408,7 @@ def db(s=None):
     con = sqlite3.connect(db_path(s), timeout=10)
     con.row_factory = sqlite3.Row
     con.create_function("plain", 1, lambda v: plain(v) if v is not None else "", deterministic=True)
+    con.create_function("compact", 1, lambda v: re.sub(r"[^0-9a-z]", "", plain(v)) if v is not None else "", deterministic=True)
     con.create_function("typename", 1, type_names_all, deterministic=True)
     con.executescript(SCHEMA)
     cols = [r[1] for r in con.execute("PRAGMA table_info(documents)")]
@@ -469,6 +471,9 @@ def db(s=None):
     if "ref_number" not in dcols:                     # V1.7.3: the invoice a credit or debit note corrects (number, and the filed one)
         con.execute("ALTER TABLE documents ADD COLUMN ref_number TEXT DEFAULT ''")
         con.execute("ALTER TABLE documents ADD COLUMN ref_id INTEGER")
+    # V1.8.0: a note or a receipt can refer to several invoices ("FT A/1, FT A/2"): one row per invoice found
+    con.execute("CREATE TABLE IF NOT EXISTS doc_refs (doc_id INTEGER NOT NULL, ref_id INTEGER NOT NULL, PRIMARY KEY (doc_id, ref_id))")
+    con.execute("INSERT OR IGNORE INTO doc_refs(doc_id, ref_id) SELECT id, ref_id FROM documents WHERE ref_id>0")
     if con.execute("PRAGMA user_version").fetchone()[0] < 2:      # V2.1.1: the "close and archive" task ticks itself
         for t in rows(con.execute("SELECT id, stage, title FROM tasks WHERE doc_type IS NULL OR doc_type=''")):
             k = task_doc(t["stage"], t["title"])
@@ -1094,37 +1099,51 @@ def find_by_number(con, company_id, number, party_tax="", party_name="", not_id=
 REF_TYPES = ("credit_note", "debit_note")       # they correct an invoice; a receipt pays it (pays_id)
 
 
+def ref_list(v):
+    """'ft a/1; FT A/2 , FT A/3' -> ['FT A/1', 'FT A/2', 'FT A/3']: the numbers a note or a receipt refers to."""
+    out, seen = [], set()
+    for x in re.split(r"[,;\n]+", str(v or "")):
+        x = re.sub(r"\s+", " ", x).strip().upper()
+        if x and num_key(x) not in seen:
+            seen.add(num_key(x)); out.append(x)
+    return out
+
+
 def link_refs(con, doc_id):
-    """Links a credit or debit note to the invoice it corrects, a receipt to the invoice it pays, and, the other way round,
-    notes and receipts filed earlier to this invoice. Only by number and the same supplier or client: never a guess."""
+    """Links a credit or debit note to each invoice it corrects, a receipt to each invoice it pays (marked paid), and,
+    the other way round, notes and receipts filed earlier to this invoice. Only by number and the same supplier or client:
+    never a guess. A number not found yet stays written and links when its invoice is filed."""
     d = con.execute("SELECT * FROM documents WHERE id=?", (doc_id,)).fetchone()
     if not d:
         return
     d = dict(d)
+
+    def tie(note, inv_id):
+        con.execute("INSERT OR IGNORE INTO doc_refs(doc_id, ref_id) VALUES(?,?)", (note["id"], inv_id))
+        if note.get("family") == "payment":
+            if not note.get("pays_id"):
+                con.execute("UPDATE documents SET pays_id=? WHERE id=?", (inv_id, note["id"]))
+                note["pays_id"] = inv_id
+            if con.execute("UPDATE documents SET paid=1, updated_at=? WHERE id=? AND family='invoice' AND paid=0", (now(), inv_id)).rowcount:
+                log(con, inv_id, "paid_by", {"proof": note["id"]})
+        elif not note.get("ref_id"):
+            con.execute("UPDATE documents SET ref_id=? WHERE id=?", (inv_id, note["id"]))
+            note["ref_id"] = inv_id
+
     if d.get("ref_number") and (d.get("doc_type") in REF_TYPES or d.get("family") == "payment"):
-        hit = find_by_number(con, d["company_id"], d["ref_number"], d["party_tax"], d["party_name"], d["id"])
-        if hit and d.get("family") == "payment":
-            if not d.get("pays_id"):
-                con.execute("UPDATE documents SET pays_id=? WHERE id=?", (hit["id"], doc_id))
-                con.execute("UPDATE documents SET paid=1, updated_at=? WHERE id=? AND family='invoice'", (now(), hit["id"]))
-                log(con, hit["id"], "paid_by", {"proof": doc_id})
-        elif hit:
-            con.execute("UPDATE documents SET ref_id=? WHERE id=?", (hit["id"], doc_id))
-    if d.get("family") == "invoice" and d.get("number"):
+        con.execute("DELETE FROM doc_refs WHERE doc_id=?", (doc_id,))
+        for n in ref_list(d["ref_number"]):
+            hit = find_by_number(con, d["company_id"], n, d["party_tax"], d["party_name"], d["id"])
+            if hit:
+                tie(d, hit["id"])
+    if d.get("family") == "invoice" and d.get("number") and d.get("doc_type") not in REF_TYPES:
         k = num_key(d["number"])
-        for r in rows(con.execute("SELECT id, family, ref_number, party_tax, party_name, pays_id FROM documents WHERE removed=0 AND company_id=? "
-                                  "AND id<>? AND ref_number<>'' AND (ref_id IS NULL OR ref_id=0)", (d["company_id"], doc_id))):
-            if num_key(r["ref_number"]) != k:
+        for r in rows(con.execute("SELECT * FROM documents WHERE removed=0 AND company_id=? AND id<>? AND ref_number<>''", (d["company_id"], doc_id))):
+            if k not in [num_key(x) for x in ref_list(r["ref_number"])]:
                 continue
             same = same_tax(r["party_tax"], d["party_tax"]) if r["party_tax"] and d["party_tax"] else name_key(r["party_name"] or "") == name_key(d["party_name"] or "")
-            if not same:
-                continue
-            if r["family"] == "payment":
-                if not r["pays_id"]:
-                    con.execute("UPDATE documents SET pays_id=? WHERE id=?", (doc_id, r["id"]))
-                    con.execute("UPDATE documents SET paid=1 WHERE id=?", (doc_id,))
-            else:
-                con.execute("UPDATE documents SET ref_id=? WHERE id=?", (doc_id, r["id"]))
+            if same:
+                tie(r, doc_id)
 
 
 def find_duplicates(con, company_id, party_tax, number, digest):
@@ -1294,7 +1313,7 @@ def file_document(src_path, f, force=False):
                  f.get("atcud", ""), now(), now(), rel2, doc_type_of(f.get("doc_type")), "payment" if f.get("family") == "payment" else "invoice", pid))
             doc_id = cur.lastrowid
             if str(f.get("ref_number") or "").strip():
-                con.execute("UPDATE documents SET ref_number=? WHERE id=?", (str(f["ref_number"]).strip().upper(), doc_id))
+                con.execute("UPDATE documents SET ref_number=? WHERE id=?", (", ".join(ref_list(f["ref_number"])), doc_id))
             pays = _int(f.get("pays_id"))
             if f.get("family") == "payment" and pays:      # the invoice it pays is marked paid, and both are linked
                 con.execute("UPDATE documents SET pays_id=? WHERE id=?", (pays, doc_id))
@@ -1419,9 +1438,10 @@ def update_document(doc_id, f):
                          merged.get("category", ""), 1 if merged.get("paid") else 0, merged.get("note", ""), rel, rel2, now(),
                          merged["doc_type"], merged["property_id"], doc_id))
             if "ref_number" in f:                              # V1.7.3: the invoice a note corrects or a receipt pays
-                refn = str(f.get("ref_number") or "").strip().upper()
+                refn = ", ".join(ref_list(f.get("ref_number")))
                 if refn != (old.get("ref_number") or ""):
                     con.execute("UPDATE documents SET ref_number=?, ref_id=NULL WHERE id=?", (refn, doc_id))
+                    con.execute("DELETE FROM doc_refs WHERE doc_id=?", (doc_id,))
                     changes["ref_number"] = [old.get("ref_number") or "", refn]
             link_refs(con, doc_id)
             if changes:
@@ -1747,9 +1767,21 @@ def list_documents(company_id=None, year="", month="", kind="", q="", removed=Fa
                "COALESCE(p.artigo,'') || ' ' || COALESCE(d.original_name,'') || ' ' || COALESCE(d.rel_path,'') || ' ' || typename(d.doc_type) || ' ' || "
                "COALESCE((SELECT group_concat(pe.name || ' ' || COALESCE(pe.tax,''), ' ') FROM process_people pp JOIN people pe ON pe.id=pp.person_id "
                "WHERE pp.property_id=d.property_id),'') || ' ' || COALESCE(d.body,''))")
+        # V1.8.0: a number is also found with its spaces and signs left out or changed (fta12 finds FT A/12)
+        comp = "compact(COALESCE(d.number,'') || ' ' || COALESCE(d.party_tax,'') || ' ' || COALESCE(d.atcud,'') || ' ' || COALESCE(p.ref,''))"
+        whole = re.sub(r"[^0-9a-z]", "", plain(q))
+        words = []
         for w in plain(q).split():
-            sql += f" AND {hay} LIKE ?"
-            args.append(f"%{w}%")
+            cw = re.sub(r"[^0-9a-z]", "", w)
+            if len(cw) >= 2:
+                words.append(f"({hay} LIKE ? OR {comp} LIKE ?)"); args += [f"%{w}%", f"%{cw}%"]
+            else:
+                words.append(f"{hay} LIKE ?"); args.append(f"%{w}%")
+        if words:
+            cond = " AND ".join(words)
+            if len(whole) >= 3 and len(plain(q).split()) > 1:
+                cond = f"(({cond}) OR {comp} LIKE ?)"; args.append(f"%{whole}%")
+            sql += " AND " + cond
     sql += " ORDER BY d.doc_date DESC, d.id DESC"
     con = db(s)
     try:
@@ -2629,8 +2661,7 @@ def add_note(pid, text):
 def list_people(con, q=""):
     out = rows(con.execute("SELECT * FROM people ORDER BY name COLLATE NOCASE"))
     if q:
-        pq = plain(q)
-        out = [x for x in out if pq in plain(" ".join(str(x.get(k) or "") for k in ("name", "tax", "phone", "email", "note")))]
+        out = [x for x in out if text_match(" ".join(str(x.get(k) or "") for k in ("name", "tax", "phone", "email", "note")), q)]
     for x in out:
         x["processes"] = rows(con.execute("SELECT pp.role, p.id, p.ref, p.address FROM process_people pp JOIN properties p ON p.id=pp.property_id "
                                           "WHERE pp.person_id=? ORDER BY p.ref", (x["id"],)))
@@ -4276,13 +4307,20 @@ def list_invoices(date_from="", date_to="", kind="", pid=None, q="", company_id=
             proofs.setdefault(r[1], r[0])
         nums = {r[0]: r[1] for r in con.execute("SELECT id, number FROM documents WHERE id IN (SELECT pays_id FROM documents WHERE family='payment' AND pays_id>0)")}
         notes = {}                                       # V1.7.3: credit and debit notes that correct each invoice
-        for r in con.execute("SELECT id, ref_id, number, doc_type, total FROM documents WHERE removed=0 AND ref_id>0"):
-            notes.setdefault(r[0 + 1], []).append({"id": r[0], "number": r[2], "doc_type": r[3], "amount": signed_total({"total": r[4], "doc_type": r[3]})})
+        nref = {}
+        for r in con.execute("SELECT doc_id, COUNT(*) FROM doc_refs GROUP BY doc_id"):
+            nref[r[0]] = r[1]
+        for r in con.execute("SELECT d.id, x.ref_id, d.number, d.doc_type, d.total, d.ref_number FROM doc_refs x JOIN documents d ON d.id=x.doc_id "
+                             "WHERE d.removed=0 AND d.family='invoice'"):
+            notes.setdefault(r[1], []).append({"id": r[0], "number": r[2], "doc_type": r[3], "amount": signed_total({"total": r[4], "doc_type": r[3]}),
+                                               "shared": len(ref_list(r[5])) > 1})
     finally:
         con.close()
     for d in out:
         d["notes"] = notes.get(d["id"], [])
-        if d["notes"] and d.get("total"):
+        refs = ref_list(d.get("ref_number"))
+        d["ref_missing"] = max(0, len(refs) - nref.get(d["id"], 0)) if refs else 0
+        if d["notes"] and d.get("total") and not any(n["shared"] for n in d["notes"]):
             base = signed_total(d) or 0
             d["net"] = round(base + sum(n["amount"] or 0 for n in d["notes"]), 2)
         d["is_payment"] = d.get("family") == "payment"
@@ -4303,6 +4341,15 @@ def _amt(v):
 
 def _compact(v):
     return re.sub(r"[^0-9a-z]", "", plain(v or ""))
+
+
+def text_match(hay, q):
+    """Every word found, capitals, accents, spaces and signs ignored (the same rule as the search boxes)."""
+    h, hc = plain(hay), _compact(hay)
+    words = plain(q).split()
+    if not words or (len(_compact(q)) >= 2 and _compact(q) in hc):
+        return True
+    return all(w in h or (len(_compact(w)) >= 2 and _compact(w) in hc) for w in words)
 
 
 def invoice_matches(d, q):
@@ -5134,7 +5181,7 @@ def list_rentals(q="", owner_id=None, include_ended=False):
                     _sync_months(con, r)
                 r["owner"] = (con.execute("SELECT name FROM people WHERE id=?", (r["owner_id"],)).fetchone() or [""])[0]
                 r["tenant"] = (con.execute("SELECT name FROM people WHERE id=?", (r["tenant_id"],)).fetchone() or [""])[0]
-                if q and plain(q) not in plain(" ".join(str(r.get(k) or "") for k in ("ref", "address", "place", "owner", "tenant"))):
+                if q and not text_match(" ".join(str(r.get(k) or "") for k in ("ref", "address", "place", "owner", "tenant")), q):
                     continue
                 months = rows(con.execute("SELECT * FROM rental_months WHERE rental_id=? ORDER BY period", (r["id"],)))
                 states = [_month_state(m, r["due_day"]) for m in months]

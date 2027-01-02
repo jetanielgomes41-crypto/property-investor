@@ -31,7 +31,22 @@ nc = file(pdf("nc.pdf", ["Nota de credito NC A/7"]), "credit_note", "NC A/7", "2
 ft = file(pdf("ft.pdf", ["Fatura FT A/100"]), "invoice", "FT A/100", "100.00")
 rc = file(pdf("rc.pdf", ["Recibo RC A/3"]), "receipt", "RC A/3", "80.00", "FT A/100")
 fr = file(pdf("fr.pdf", ["Fatura-recibo FR A/5"]), "invoice_receipt", "FR A/5", "30.00")
+# V1.8.0: one credit note cancelling two invoices, one receipt paying two, numbers written in small letters
+f1 = file(pdf("f1.pdf", ["Fatura FT B/1"]), "invoice", "FT B/1", "40.00")
+nc2 = file(pdf("nc2.pdf", ["Nota de credito NC B/2"]), "credit_note", "NC B/2", "90.00", "ft b/1; FTB/2")
+f2 = file(pdf("f2.pdf", ["Fatura FT B/2"]), "invoice", "FT B/2", "50.00")
+f3 = file(pdf("f3.pdf", ["Fatura FT C/1"]), "invoice", "FT C/1", "10.00"); f4 = file(pdf("f4.pdf", ["Fatura FT C/2"]), "invoice", "FT C/2", "20.00")
+rc2 = file(pdf("rc2.pdf", ["Recibo RC C/9"]), "receipt", "RC C/9", "30.00", "FT C/1, ft c/2")
+r2 = readers.parse_text("Obras Tejo Lda\nNota de Crédito NC A/8\nAnula as faturas FT A/5 e FT A/6\nTotal 10,00")
+out["read_multi"] = r2.get("ref_numbers")
 con = core.db()
+links = lambda i: sorted(r[0] for r in con.execute("SELECT ref_id FROM doc_refs WHERE doc_id=?", (i,)))
+out["nc2_links"] = links(nc2["id"]) == sorted([f1["id"], f2["id"]])
+out["nc2_ref"] = con.execute("SELECT ref_number FROM documents WHERE id=?", (nc2["id"],)).fetchone()[0]
+out["rc2_paid"] = [con.execute("SELECT paid FROM documents WHERE id=?", (x["id"],)).fetchone()[0] for x in (f3, f4)]
+out["rc2_links"] = links(rc2["id"]) == sorted([f3["id"], f4["id"]])
+out["search"] = [core.text_match("FT A/100 504499777", q) for q in ("fta100", "ft a/100", "FT-A-100", "504 499 777", "ft z/1")]
+out["docs_search"] = [d["number"] for d in core.list_documents(q="fta100", family="invoice")] + [d["number"] for d in core.list_documents(q="ft a 100", family="invoice")]
 row = lambda i: dict(con.execute("SELECT id, family, doc_type, paid, ref_number, ref_id, pays_id FROM documents WHERE id=?", (i,)).fetchone())
 out["nc"] = row(nc["id"]); out["ft"] = row(ft["id"]); out["rc"] = row(rc["id"]); out["fr"] = row(fr["id"])
 L = {d["id"]: d for d in core.list_invoices()}
@@ -59,5 +74,11 @@ def main():
     ck(o["rc"]["family"] == "payment" and o["rc_is_payment"], "a receipt is a proof of payment, not a second cost")
     ck(o["rc"]["pays_id"] == o["ft"]["id"] and o["ft"]["paid"] == 1, "the receipt is linked to the invoice it pays, which is marked paid")
     ck(o["fr"]["doc_type"] == "invoice_receipt" and o["fr"]["paid"] == 1, "a fatura-recibo is filed as paid")
+    ck(o["read_multi"] == ["FT A/5", "FT A/6"], "a credit note naming two invoices is read with both")
+    ck(o["nc2_links"] and o["nc2_ref"] == "FT B/1, FTB/2", "one credit note is linked to the two invoices it cancels (small letters, no spaces, in any filing order)")
+    ck(o["rc2_links"] and o["rc2_paid"] == [1, 1], "one receipt pays two invoices: both linked and marked paid")
+    ck(o["search"] == [True, True, True, True, False], "search ignores capitals, spaces and signs in numbers and NIFs")
+    if o["docs_search"] is not None:
+        ck("FT A/100" in o["docs_search"], "the Documents search finds FT A/100 by typing fta100")
     sys.exit(1 if bad else 0)
 main()

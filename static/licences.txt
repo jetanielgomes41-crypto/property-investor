@@ -1,0 +1,23 @@
+Third-party software in Property Investor
+
+Property Investor by EIGER VISUALS uses the open-source components below. Each keeps its own licence and copyright. The licence texts are available from each project.
+
+Flask (BSD-3-Clause), Pallets
+pypdf (BSD-3-Clause), Mathieu Fenniak and contributors
+pypdfium2 (BSD-3-Clause and Apache-2.0), with PDFium (Apache-2.0 and BSD-style), Google and contributors
+zxing-cpp (Apache-2.0), Axel Waggershauser and contributors
+Pillow (MIT-CMU), Jeffrey A. Clark and contributors
+pillow-heif (BSD-3-Clause), with libheif (LGPL-3.0), Alexander Piskun and contributors
+openpyxl (MIT), Eric Gazoni and Charlie Clark
+xlrd (BSD), Chris Withers and contributors
+python-docx (MIT), Steve Canny
+certifi (MPL-2.0), Kenneth Reitz and contributors
+truststore (MIT), Seth Michael Larson
+pywebview (BSD-3-Clause), Roman Sirokov and contributors
+RapidOCR (Apache-2.0), RapidAI
+ONNX Runtime (MIT), Microsoft
+OpenCV (Apache-2.0), OpenCV team
+PyInstaller (GPL-2.0 with an exception that allows bundling any program), PyInstaller Development Team
+Prosto One and Catamaran fonts (SIL Open Font Licence 1.1)
+
+Tools and libraries for the Windows and Mac builds may add further notices.

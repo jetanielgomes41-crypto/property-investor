@@ -49,6 +49,8 @@ jobs:
         run: python tools/kinds_test.py
       - name: Menus, windows and the Inbox names
         run: python tools/menu_test.py
+      - name: Motion, start screen, searchable lists and the waiting update
+        run: python tools/motion_test.py
       - name: Layout check
         run: python tools/layout_check.py
   windows:
@@ -79,7 +81,7 @@ jobs:
           curl -L --fail -o vendor/MicrosoftEdgeWebview2Setup.exe "https://go.microsoft.com/fwlink/p/?LinkId=2124703" || echo "WebView2 bootstrapper not downloaded"
           ls -la vendor
       - name: Build
-        run: python -m PyInstaller --noconfirm --onedir --noconsole --add-data "vendor;vendor" --name PropertyInvestor --icon icon.ico --add-data "templates;templates" --add-data "static;static" --collect-all pypdfium2 --collect-all pypdfium2_raw --collect-all zxingcpp --collect-all certifi --collect-all openpyxl --collect-all webview --collect-all rapidocr_onnxruntime --collect-all onnxruntime --hidden-import cv2 --copy-metadata werkzeug --copy-metadata flask --hidden-import truststore --hidden-import archive --hidden-import contracts --hidden-import agreements --hidden-import xlrd --collect-all docx --collect-all pillow_heif --hidden-import core --hidden-import readers --hidden-import lookup --hidden-import build_info --exclude-module pkg_resources app.py
+        run: python -m PyInstaller --noconfirm --onedir --noconsole --add-data "vendor;vendor" --name PropertyInvestor --icon icon.ico --version-file version_info.txt --add-data "templates;templates" --add-data "static;static" --collect-all pypdfium2 --collect-all pypdfium2_raw --collect-all zxingcpp --collect-all certifi --collect-all openpyxl --collect-all webview --collect-all rapidocr_onnxruntime --collect-all onnxruntime --hidden-import cv2 --copy-metadata werkzeug --copy-metadata flask --hidden-import truststore --hidden-import archive --hidden-import contracts --hidden-import agreements --hidden-import xlrd --collect-all docx --collect-all pillow_heif --hidden-import core --hidden-import readers --hidden-import lookup --hidden-import build_info --exclude-module pkg_resources app.py
       - name: Zip the program folder
         shell: pwsh
         run: Compress-Archive -Path dist/PropertyInvestor/* -DestinationPath PropertyInvestor-Windows.zip

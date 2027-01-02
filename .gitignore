@@ -13,3 +13,4 @@ vendor/
 update/
 update.old/
 update.new/
+version_info.txt

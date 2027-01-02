@@ -4,6 +4,20 @@ Each version says how to get it:
 - Update file: computers that already have the program can drop the UPDATE file onto the window.
 - Full install: the FULL download is needed (new outside component or a change to the launcher).
 
+## V1.8.0
+Main: motion and the maker's mark as in Production Studio, a waiting update offered when the program opens, one search rule in every box, and a credit note or receipt can refer to several invoices
+Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay
+- Settings > Program > Motion: Off, Subtle (default) or Full. The program follows the system: if Windows or the Mac says animations are off, nothing moves
+- Subtle: each screen fades in, the red line under the top menu and the Archive sub menu slides to the chosen tab, menus, windows and lists open softly, buttons react on hover and press, messages fade in, an error message shakes once, a thin red line runs across the top while something takes more than a quarter of a second, and the long jobs (Arquivar, backup, check, Excel, zips, dossier, export) show a working dot and ignore a second click until done
+- Full adds the property moments: the roof line draws itself on the start screen, an "Arquivado" stamp when papers are filed, the preview opens in a circle, errors carry a warning sign. Empty lists show a roof line
+- Start screen with "Property Investor, by EIGER VISUALS" while the program loads (at least half a second)
+- "by EIGER VISUALS" under the name opens About: name, version, copyright and the Licences list of the open-source parts. The exe properties and the installer name EIGER VISUALS with a copyright line
+- A newer UPDATE zip in Downloads, Desktop or Documents (also in OneDrive and iCloud, names like "... (1).zip" accepted) is offered when the program opens: Install now or Later. Settings > Program has "Procurar atualizações", which also shows the folders it looked in
+- Every dropdown with more than 10 entries (processes, properties, kinds of document) is a box you can type in: the list narrows as you type, accents ignored, arrows and Enter pick, Escape closes
+- One search rule in every search and suggestion box on every tab (clients and suppliers, categories, invoice numbers, Documents, Faturas, People, Rentals, the top search): every word is found, with capitals, accents, spaces and signs ignored. "fta12", "ft a/12" and "FT-A-12" find FT A/12
+- Nota de crédito, nota de débito and recibo can refer to several invoices ("FT A/1, FT A/2"): the box offers the same supplier's invoices with date and total, stays open after each pick, and the note is linked to each one. A receipt marks every invoice it pays as paid. All the invoice numbers printed on the paper are read. A credit note shared by several invoices shows on each, without a net figure, since the split is not on the paper
+- The invoice edit window in Faturas offers the same list
+
 ## V1.7.3
 Main: the kind of invoice (fatura, fatura-recibo, fatura simplificada, nota de crédito, nota de débito, recibo) is kept and used, and a note or receipt is linked to the invoice it corrects or pays. The NIF box is no longer a second client search
 Install: Update file (drop the UPDATE zip on the window) or Full install. Archive and data stay

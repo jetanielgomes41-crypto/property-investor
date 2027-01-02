@@ -70,6 +70,7 @@ async def main():
                 await fresh(js)
                 if errs or bad:
                     found.setdefault(f"{label} | (opening)", []).extend(errs + bad)
+                    print("  PROBLEM", label, "| (opening) |", "; ".join(errs + bad), flush=True)
                 btns = await pg.evaluate(BTN_JS); print("screen", label, len(btns), flush=True)
                 seen = {}
                 for b in btns:
@@ -95,6 +96,7 @@ async def main():
                         probs.append("nothing happened")
                     if probs:
                         found.setdefault(f"{label} | {b['label']}", []).extend(probs)
+                        print("  PROBLEM", label, "|", b["label"], "|", "; ".join(dict.fromkeys(probs)), flush=True)
             await br.close()
     finally:
         srv.terminate(); shutil.rmtree(tmp, ignore_errors=True)

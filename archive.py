@@ -64,7 +64,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024     # V3.2: videos dro
 WINDOW = {"w": None}
 # The version people see: V<major>.<minor>.<fix>. Major: a new generation of the program. Minor: new features.
 # Fix: corrections only. Raised by hand for every release; the build date below it is set automatically.
-APP_VERSION = "1.7.3"
+APP_VERSION = "1.8.0"
 read_cache = {}
 uploads_for = {}       # inbox file name -> process it was dropped into (a drop inside a process screen)
 
@@ -249,6 +249,8 @@ def settings_api():
                 s[k] = v
         if s.get("date_format") not in ("DMY", "MDY", "YMD"):
             s["date_format"] = "DMY"
+        if s.get("motion") not in ("Off", "Subtle", "Full"):
+            s["motion"] = "Subtle"
         if s.get("month_folder") not in ("name", "number_name"):
             s["month_folder"] = "name"
         for k in ("online_lookup", "setup_done", "backup_reminder", "auto_file", "ia_auto", "ia_auto_income", "uses_mediator", "impic_quarter_alert"):
@@ -405,7 +407,7 @@ def suggestion(found, comps, con):
     s = {"company_id": None, "kind": "expense", "party_tax": "", "party_name": "", "party_short": "", "party_legal": "",
          "known": False, "doc_date": found.get("doc_date", ""), "number": found.get("number", ""), "total": found.get("total", ""),
          "vat": found.get("vat", ""), "currency": found.get("currency", ""), "atcud": found.get("atcud", ""), "source": found.get("source", "manual"),
-         "doc_type": core.doc_type_of(found.get("doc_type", "")), "ref_number": found.get("ref_number", "")}
+         "doc_type": core.doc_type_of(found.get("doc_type", "")), "ref_number": ", ".join(found.get("ref_numbers") or ([found["ref_number"]] if found.get("ref_number") else []))}
     issuer, buyer = found.get("issuer_tax", ""), found.get("buyer_tax", "")
     for c in comps:
         if c["tax_id"] and buyer and core.same_tax(c["tax_id"], buyer):
@@ -1003,6 +1005,10 @@ def update_install():
     if not keep:
         print("update refused, files:", list(files)[:12], flush=True)
         return err("upd_not_update")
+    return _install_keep(keep)
+
+
+def _install_keep(keep):
     build = keep["BUILD.txt"].decode("utf-8", "replace").strip()
     m = re.search(r'^APP_VERSION = "([^"]+)"', keep["archive.py"].decode("utf-8", "replace"), re.M)
     version = "V" + m.group(1) if m else ""
@@ -1046,6 +1052,116 @@ def update_install():
     print("update installed:", version, build, flush=True)
     return jsonify(ok=True, version=version, build_label=build_label(build, core.get_settings().get("date_format", "DMY")),
                    can_restart=getattr(sys, "frozen", False))
+
+
+# ---------------------------------------------------------------- V1.8.0: an update zip waiting in Downloads, Desktop or Documents
+UPD_NAME = re.compile(r"Property[ _-]?Investor[ _-]*V?(\d+\.\d+\.\d+)[ _-]*UPDATE(?:[ _-]*Windows|[ _-]*Mac)?(?:[ _-]*\(\d+\)|[ _-]+\d+|[ _-]*copy)?(?:\.zip)+", re.I)
+
+
+def _update_dirs():
+    """Downloads, Desktop and Documents, the same inside OneDrive and iCloud, and the folders Windows names as the user's own."""
+    home = os.path.expanduser("~")
+    names = ("Downloads", "Desktop", "Documents")
+    out = [os.path.join(home, n) for n in names]
+    try:
+        for e in os.listdir(home):
+            if e.lower().startswith("onedrive"):
+                out += [os.path.join(home, e, n) for n in names]
+        out += [os.path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs", n) for n in names]
+    except OSError:
+        pass
+    if os.name == "nt":
+        try:
+            import winreg
+            k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders")
+            for v in ("{374DE290-123F-4565-9164-39C4925E467B}", "Desktop", "Personal"):
+                try:
+                    out.append(os.path.expandvars(winreg.QueryValueEx(k, v)[0]))
+                except OSError:
+                    pass
+        except Exception:
+            pass
+    seen, res = set(), []
+    for d in out:
+        key = os.path.normcase(os.path.abspath(d))
+        if key not in seen and os.path.isdir(d):
+            seen.add(key); res.append(d)
+    return res
+
+
+def _vkey(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def update_candidates():
+    """Update zips of a newer version than this one. The newest first."""
+    import zipfile
+    found, mine = [], (STATUS.get("build") or current_build() or "0")
+    for base in _update_dirs():
+        try:
+            names = os.listdir(base)
+        except OSError:
+            continue
+        for n in names:
+            m = UPD_NAME.fullmatch(n)
+            if not m or _vkey(m.group(1)) <= _vkey(APP_VERSION):
+                continue
+            path = os.path.join(base, n)
+            try:
+                with zipfile.ZipFile(path) as zf:
+                    b = [x for x in zf.namelist() if x.replace("\\", "/").split("/")[-1] == "BUILD.txt"]
+                    build = zf.read(min(b, key=len)).decode("utf-8", "replace").strip() if b else ""
+            except (OSError, zipfile.BadZipFile, KeyError):
+                continue
+            if re.fullmatch(r"\d{8}-\d{6}", build) and build > mine:
+                found.append({"path": path, "name": n, "version": m.group(1), "build": build,
+                              "folder": os.path.basename(base)})
+    found.sort(key=lambda f: (_vkey(f["version"]), f["build"]), reverse=True)
+    return found
+
+
+@app.route("/api/update/found")
+def update_found():
+    return jsonify(found=update_candidates(), version=APP_VERSION, looked=_update_dirs())
+
+
+@app.route("/api/update/install-found", methods=["POST"])
+def update_install_found():
+    """Installs one of the zips update_candidates() found (only those: no other path is accepted)."""
+    import zipfile
+    path = (request.get_json() or {}).get("path", "")
+    if path not in [f["path"] for f in update_candidates()]:
+        return err("upd_not_update")
+    files = {}
+    try:
+        with zipfile.ZipFile(path) as zf:
+            for n in zf.namelist():
+                if not n.endswith("/"):
+                    files[n] = zf.read(n)
+    except (OSError, zipfile.BadZipFile):
+        return err("upd_not_update")
+    keep = _update_members(files)
+    if not keep:
+        return err("upd_not_update")
+    return _install_keep(keep)
+
+
+PRODUCT, MAKER = "Property Investor", "EIGER VISUALS"
+
+
+@app.route("/api/about")
+def about_api():
+    return jsonify(product=PRODUCT, maker=MAKER, version=APP_VERSION, build=current_build(), year=time.strftime("%Y"))
+
+
+@app.route("/api/licences")
+def licences_api():
+    for base in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.abspath(__file__))):
+        p = os.path.join(base, "static", "licences.txt")
+        if base and os.path.isfile(p):
+            with open(p, encoding="utf-8") as f:
+                return jsonify(text=f.read())
+    return jsonify(text="")
 
 
 @app.route("/api/restart", methods=["POST"])

@@ -2131,3 +2131,35 @@ Object.assign(T.es, {inv_dkind: "Tipo de factura", inv_ref_ph: "Se refiere a (FT
   inv_credit_help: "Una nota de crédito se descuenta de la factura que corrige: cuenta en negativo y la factura muestra el neto."});
 Object.assign(T.pt, {q_missing_n: "{n} em falta"}); Object.assign(T.en, {q_missing_n: "{n} missing"});
 Object.assign(T.fr, {q_missing_n: "{n} manquants"}); Object.assign(T.es, {q_missing_n: "faltan {n}"});
+Object.assign(T.pt, {stamp_filed: "Arquivado", mo_h: "Movimento", mo_Off: "Desligado", mo_Subtle: "Discreto", mo_Full: "Completo",
+  mo_help: "Desligado: nada se mexe. Discreto: transições calmas. Completo: junta os momentos do imóvel (o telhado que se desenha ao abrir, o carimbo ao arquivar, a pré-visualização que abre em círculo).",
+  mo_os: "O Windows ou o sistema diz que as animações estão desligadas, por isso o programa não mostra movimento até as ligar.",
+  ab_h: "Sobre", ab_version: "Versão", ab_rights: "Todos os direitos reservados.", ab_lic: "Licenças",
+  upd_check: "Procurar atualizações", upd_none: "Nenhuma atualização nova à espera.", upd_looked: "Procurei em", upd_ready: "A atualização {v} está pronta", upd_now: "Instalar agora",
+  ss_type: "Escreva para procurar", ss_none: "Nada encontrado"});
+Object.assign(T.en, {stamp_filed: "Filed", mo_h: "Motion", mo_Off: "Off", mo_Subtle: "Subtle", mo_Full: "Full",
+  mo_help: "Off: nothing moves. Subtle: quiet transitions. Full: adds the property moments (the roof line drawing itself at start, the stamp when filing, the preview opening in a circle).",
+  mo_os: "Windows or the system reports that animations are off, so the program shows no motion until you switch them on.",
+  ab_h: "About", ab_version: "Version", ab_rights: "All rights reserved.", ab_lic: "Licences",
+  upd_check: "Check for updates", upd_none: "No new update is waiting.", upd_looked: "Looked in", upd_ready: "Update {v} is ready", upd_now: "Install now",
+  ss_type: "Type to search", ss_none: "Nothing found"});
+Object.assign(T.fr, {stamp_filed: "Classé", mo_h: "Mouvement", mo_Off: "Désactivé", mo_Subtle: "Discret", mo_Full: "Complet",
+  mo_help: "Désactivé : rien ne bouge. Discret : transitions calmes. Complet : ajoute les moments de l'immeuble (le toit qui se dessine au démarrage, le tampon au classement, l'aperçu qui s'ouvre en cercle).",
+  mo_os: "Windows ou le système indique que les animations sont désactivées : le programme ne montre aucun mouvement tant qu'elles le restent.",
+  ab_h: "À propos", ab_version: "Version", ab_rights: "Tous droits réservés.", ab_lic: "Licences",
+  upd_check: "Chercher une mise à jour", upd_none: "Aucune nouvelle mise à jour en attente.", upd_looked: "Dossiers consultés", upd_ready: "La mise à jour {v} est prête", upd_now: "Installer maintenant",
+  ss_type: "Tapez pour chercher", ss_none: "Rien trouvé"});
+Object.assign(T.es, {stamp_filed: "Archivado", mo_h: "Movimiento", mo_Off: "Apagado", mo_Subtle: "Discreto", mo_Full: "Completo",
+  mo_help: "Apagado: nada se mueve. Discreto: transiciones tranquilas. Completo: añade los momentos del inmueble (el tejado que se dibuja al abrir, el sello al archivar, la vista previa que se abre en círculo).",
+  mo_os: "Windows o el sistema indica que las animaciones están apagadas, así que el programa no muestra movimiento hasta activarlas.",
+  ab_h: "Acerca de", ab_version: "Versión", ab_rights: "Todos los derechos reservados.", ab_lic: "Licencias",
+  upd_check: "Buscar actualizaciones", upd_none: "No hay ninguna actualización nueva esperando.", upd_looked: "Busqué en", upd_ready: "La actualización {v} está lista", upd_now: "Instalar ahora",
+  ss_type: "Escriba para buscar", ss_none: "No se encontró nada"});
+Object.assign(T.pt, {inv_ref_many: "Pode indicar várias, separadas por vírgula: uma nota de crédito pode anular mais de uma fatura.", inv_ref_missing: "Uma destas faturas ainda não está no arquivo: fica ligada quando for arquivada"});
+Object.assign(T.en, {inv_ref_many: "You can give several, separated by commas: one credit note can cancel more than one invoice.", inv_ref_missing: "One of these invoices is not in the archive yet: it links once it is filed"});
+Object.assign(T.fr, {inv_ref_many: "Plusieurs possibles, séparées par des virgules : une note de crédit peut annuler plus d'une facture.", inv_ref_missing: "Une de ces factures n'est pas encore archivée : le lien se fait à son classement"});
+Object.assign(T.es, {inv_ref_many: "Puede indicar varias, separadas por comas: una nota de crédito puede anular más de una factura.", inv_ref_missing: "Una de estas facturas aún no está archivada: se enlaza al archivarla"});
+Object.assign(T.en, {prog_update_help: "To install an update: drop the UPDATE zip on the window, or use the button below, then restart. An UPDATE zip left in Downloads, Desktop or Documents is offered when the program opens. A full new download always works too."});
+Object.assign(T.pt, {prog_update_help: "Para instalar uma atualização: largue o zip UPDATE na janela, ou use o botão abaixo, e reinicie. Um zip UPDATE que esteja em Transferências, Ambiente de trabalho ou Documentos é proposto ao abrir o programa. Descarregar o programa completo de novo também funciona sempre."});
+Object.assign(T.fr, {prog_update_help: "Pour installer une mise à jour : déposez le zip UPDATE sur la fenêtre, ou utilisez le bouton ci-dessous, puis redémarrez. Un zip UPDATE laissé dans Téléchargements, Bureau ou Documents est proposé à l'ouverture. Retélécharger le programme complet fonctionne toujours."});
+Object.assign(T.es, {prog_update_help: "Para instalar una actualización: suelte el zip UPDATE en la ventana, o use el botón de abajo, y reinicie. Un zip UPDATE que esté en Descargas, Escritorio o Documentos se ofrece al abrir el programa. Descargar de nuevo el programa completo también funciona siempre."});

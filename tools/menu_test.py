@@ -101,6 +101,20 @@ async def main():
             await pg.fill("#qRef", "ft 2026/92"); await pg.wait_for_timeout(300)
             kind = await pg.evaluate("() => { const f = rows[qCur].f; return [invKind(f), f.ref_number]; }")
             ok("the kind and the number it corrects are kept", kind == ["credit_note", "FT 2026/92"])
+            # V1.8.0: the invoices of the same supplier are offered, typing in small letters, several picked
+            await pg.evaluate("""() => { Object.keys(rows).filter(f => /^fatura-lote/.test(f)).forEach(f => { rows[f].f.party_tax = '504499777'; rows[f].f.party_short = 'Obras Tejo Lda'; });
+              renderQueue(); }""")
+            await pg.wait_for_timeout(500)
+            await pg.click("#qRef"); await pg.evaluate("$('qRef').value = ''"); await pg.keyboard.type("ft 2026/9", delay=20); await pg.wait_for_timeout(300)
+            sug = await pg.evaluate("() => [...document.querySelectorAll('.ppbox .ppi b')].map(x => x.textContent)")
+            ok("small letters find the same supplier's invoice, and only those that match", sug == ["FT 2026/92"])
+            await pg.keyboard.press("ArrowDown"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+            left = await pg.evaluate("() => [...document.querySelectorAll('.ppbox .ppi b')].map(x => x.textContent)")
+            ok("after one is picked, the list stays open with the others", len(left) == 1)
+            await pg.keyboard.type("fT202641", delay=20); await pg.wait_for_timeout(200)
+            await pg.keyboard.press("ArrowDown"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+            ok("a credit note can cancel two invoices", await pg.evaluate("rows[qCur].f.ref_number") == "FT 2026/92, FT 2026/41")
+            await pg.keyboard.press("Tab")
             await pg.click("#qTax"); await pg.wait_for_timeout(300)
             ok("clicking the NIF box opens no client list", not await pg.evaluate("() => !!(PP.box && PP.box.style.display === 'block')"))
             await pg.evaluate("""() => { rows[qCur].f.party_short = rows[qCur].f.party_name = ''; rows[qCur].f.party_tax = '';

@@ -568,11 +568,78 @@ header.compact .brand>div{display:none}
 table.bud input{width:120px;text-align:right;padding:4px 8px}
 table.bud td{padding-top:3px;padding-bottom:3px}
 .neg{color:#FF4D4D}
+/* V1.8.0 motion (Off, Subtle, Full) and maker's mark, as in Production Studio */
+@keyframes mfade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes mfade2{from{opacity:0}to{opacity:1}}
+@keyframes mpop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes mtoast{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes mshake{0%,100%{transform:translate(-50%,0)}20%{transform:translate(calc(-50% - 6px),0)}40%{transform:translate(calc(-50% + 6px),0)}60%{transform:translate(calc(-50% - 3px),0)}80%{transform:translate(calc(-50% + 3px),0)}}
+@keyframes mblink{50%{opacity:.2}}
+@keyframes mdraw{to{stroke-dashoffset:0}}
+@keyframes mtop{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes miris{from{clip-path:circle(0% at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}}
+@keyframes mstamp{0%{opacity:0;transform:scale(1.8) rotate(-14deg)}60%{opacity:1;transform:scale(.94) rotate(-8deg)}100%{transform:scale(1) rotate(-8deg)}}
+html[data-motion="Off"] *,html[data-motion="Off"] *:before,html[data-motion="Off"] *:after{animation:none!important;transition:none!important}
+html:not([data-motion="Off"]) .view.on{animation:mfade .18s ease-out}
+html:not([data-motion="Off"]) .card.min{animation:mfade .18s ease-out}
+html:not([data-motion="Off"]) #ctxm,html:not([data-motion="Off"]) .modal .box,html:not([data-motion="Off"]) .ppbox,html:not([data-motion="Off"]) .sspop,html:not([data-motion="Off"]) .gsres{animation:mpop .15s ease-out}
+html:not([data-motion="Off"]) .modal{animation:mfade2 .15s ease-out}
+html:not([data-motion="Off"]) .btn,html:not([data-motion="Off"]) button{transition:background .12s,border-color .12s,color .12s,transform .08s}
+html:not([data-motion="Off"]) .btn:active{transform:scale(.98)}
+html:not([data-motion="Off"]) .card{transition:border-color .15s}
+html:not([data-motion="Off"]) .toast.mshow{animation:mtoast .22s ease-out}
+html:not([data-motion="Off"]) .toast.bad.mshow{animation:mshake .4s ease-out}
+.navmk{position:absolute;bottom:0;height:3px;background:var(--red);transition:left .22s ease-out,width .22s ease-out;pointer-events:none}
+html[data-motion="Off"] .navmk{display:none}
+html:not([data-motion="Off"]) nav button.on,html:not([data-motion="Off"]) .subnav button.on{border-bottom-color:transparent}
+nav,.subnav{position:relative}
+#topline{position:fixed;top:0;left:0;right:0;height:2px;z-index:999;overflow:hidden;pointer-events:none;display:none}
+#topline i{position:absolute;inset:0;background:var(--red);animation:mtop 1s ease-in-out infinite}
+#splash{position:fixed;inset:0;z-index:1000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .35s ease-out}
+#splash.out{opacity:0;pointer-events:none}
+#splash .rg{fill:none;stroke:var(--red);stroke-width:2.2;stroke-linejoin:round}
+html[data-motion="Full"] #splash .rg{stroke-dasharray:700;stroke-dashoffset:700;animation:mdraw 1.1s ease-out forwards}
+#splash .s1{font:400 24px var(--title,Arial);color:#fff;letter-spacing:.6px;text-transform:uppercase}
+#splash .s2{font:13px var(--body,Arial);color:var(--glacier);letter-spacing:.4px}
+html[data-motion="Off"] #splash{display:none}
+.working{pointer-events:none;opacity:.75}
+.working:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:8px;animation:mblink .9s steps(1) infinite}
+html[data-motion="Full"] .toast.bad:before{content:"";display:inline-block;width:18px;height:16px;margin-right:8px;vertical-align:-3px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='16' viewBox='0 0 22 20'><path d='M11 2 L20 18 L2 18 Z' fill='none' stroke='%23FFFFFF' stroke-width='1.8' stroke-linejoin='round'/><path d='M11 8 V13 M11 15 V15.5' stroke='%23FFFFFF' stroke-width='1.8'/></svg>") no-repeat}
+.fstamp{display:none}
+html[data-motion="Full"] .fstamp{display:inline-block;border:2px solid var(--red);color:var(--red);font:700 11px var(--sub);letter-spacing:.8px;text-transform:uppercase;padding:2px 6px;margin-right:10px;vertical-align:1px;animation:mstamp .45s ease-out both}
+html[data-motion="Full"] .pvstage.iris{animation:miris .8s ease-out}
+.empty:before{content:"";display:block;width:150px;height:42px;margin:0 auto 10px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='42' viewBox='0 0 220 64'><path d='M4 58 L4 34 L40 8 L76 34 L76 58 M76 40 L112 14 L148 40 L148 58 M148 30 L180 6 L216 30 L216 58' fill='none' stroke='%234D4D4D' stroke-width='3' stroke-linejoin='round'/></svg>") no-repeat center}
+html[data-motion="Off"] .empty:before{display:none}
+html[data-motion="Full"] .empty:before{animation:mfade2 .8s ease-out}
+.brand .byline{cursor:pointer}.brand .byline:hover{color:var(--red)}
+#lic_txt{display:none;white-space:pre-wrap;font:12px/1.5 Consolas,monospace;color:var(--glacier);border:1px solid var(--shadow);padding:10px;max-height:280px;overflow:auto;margin-top:8px}
+.ss-in{padding-right:26px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23B8B8B8' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;text-overflow:ellipsis}
+.ss-in::placeholder{color:var(--glacier);opacity:1}
+.sspop{position:fixed;z-index:400;background:#0b0b0b;border:1px solid var(--red);overflow-y:auto;box-shadow:0 8px 24px #000;border-radius:4px}
+.sspop .it{padding:7px 12px;font-size:14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sspop .it:hover,.sspop .it.hot{background:#2a0a0a}.sspop .it.on{color:var(--red)}
+.sspop .gh{padding:6px 12px 3px;font:700 11px var(--sub);letter-spacing:.08em;text-transform:uppercase;color:var(--glacier);border-top:1px solid #222}.sspop .gh:first-child{border-top:0}
+.sspop .none{padding:8px 12px;font-size:13px;color:var(--glacier)}
 </style>
 </head>
 <body>
+<script>
+(function(){var m="Subtle",q;try{m=localStorage.getItem("pi_motion")||"Subtle"}catch(e){}
+if(navigator.webdriver)m="Off";q=location.search.match(/[?&]motion=(Off|Subtle|Full)/);if(q)m=q[1];
+var os=false;try{os=matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
+window.__osReduce=os;if(os&&!q)m="Off";window.__motion=m;document.documentElement.setAttribute("data-motion",m);
+var of=window.fetch,pend=0,showT=0,capT=0,idleT=0,t0=Date.now(),gone=false;
+function line(on){var t=document.getElementById("topline");if(!t){t=document.createElement("div");t.id="topline";t.innerHTML="<i></i>";document.body.appendChild(t)}t.style.display=on?"block":"none"}
+function hideSplash(){if(gone)return;gone=true;var s=document.getElementById("splash");if(!s)return;var w=Math.max(0,450-(Date.now()-t0));setTimeout(function(){s.classList.add("out");setTimeout(function(){s.style.display="none"},400)},w)}
+window.__hideSplash=hideSplash;setTimeout(hideSplash,6000);
+window.fetch=function(u){var quiet=typeof u==="string"&&/\/api\/(inbox\/list|state\/ping|notify)/.test(u);if(!quiet){pend++;clearTimeout(idleT);if(pend===1){showT=setTimeout(function(){line(true)},250);capT=setTimeout(function(){line(false)},20000)}}
+var fin=function(){if(quiet)return;pend=Math.max(0,pend-1);if(!pend){clearTimeout(showT);clearTimeout(capT);line(false);idleT=setTimeout(function(){if(!pend&&document.readyState==="complete")hideSplash()},350)}};
+var p;try{p=of.apply(this,arguments)}catch(e){fin();throw e}p.then(fin,fin);return p};
+})();
+</script>
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 220 64" width="240" height="70"><path class="rg" d="M4 58 L4 34 L40 8 L76 34 L76 58 M76 40 L112 14 L148 40 L148 58 M148 30 L180 6 L216 30 L216 58"/></svg><div class="s1">Property Investor</div><div class="s2">by EIGER VISUALS</div></div>
 <header>
-  <div class="brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 9 29v4h5v21h14V40h8v14h14V33h5v-4z" fill="#FFFFFF"/><rect x="18" y="35" width="7" height="7" rx="1" fill="#B8B8B8"/><rect x="39" y="35" width="7" height="7" rx="1" fill="#B8B8B8"/><path d="M35 22 43 14 48 17 56 9" fill="none" stroke="#000" stroke-width="6" stroke-linejoin="round"/><path d="M35 22 43 14 48 17 56 9" fill="none" stroke="#FF0000" stroke-width="3.5" stroke-linejoin="round"/><path d="M59 5.5 51 7 57.5 13.5z" fill="#FF0000"/></svg><div><h1>Property Investor <span id="verLbl" class="ver"></span></h1><small><span data-t="by">by Eiger Visuals</span><span id="buildLbl"></span></small></div></div>
+  <div class="brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 9 29v4h5v21h14V40h8v14h14V33h5v-4z" fill="#FFFFFF"/><rect x="18" y="35" width="7" height="7" rx="1" fill="#B8B8B8"/><rect x="39" y="35" width="7" height="7" rx="1" fill="#B8B8B8"/><path d="M35 22 43 14 48 17 56 9" fill="none" stroke="#000" stroke-width="6" stroke-linejoin="round"/><path d="M35 22 43 14 48 17 56 9" fill="none" stroke="#FF0000" stroke-width="3.5" stroke-linejoin="round"/><path d="M59 5.5 51 7 57.5 13.5z" fill="#FF0000"/></svg><div><h1>Property Investor <span id="verLbl" class="ver"></span></h1><small><span class="byline" onclick="aboutOpen()" title="About">by EIGER VISUALS</span><span id="buildLbl"></span></small></div></div>
   <nav>
     <button data-v="board" class="on"><span data-t="tab_procs">Processes</span><span id="alertCount" style="display:none"></span></button>
     <button data-v="rentals"><span data-t="rentals">Rentals</span><span class="badge" id="rentCount"></span></button>
@@ -746,8 +813,10 @@ async function api(url, body, method) {
   if (!r.ok) { const e = new Error(j.error || "err_generic"); e.data = j; e.status = r.status; throw e; }
   return j;
 }
-function toast(msg, bad) {
+function toast(msg, bad, stamp) {
   const el = $("toast"); el.textContent = msg; el.className = "toast" + (bad ? " bad" : ""); el.style.display = "block";
+  if (stamp) el.insertAdjacentHTML("afterbegin", `<span class="fstamp">${esc(t("stamp_filed"))}</span>`);
+  void el.offsetWidth; el.classList.add("mshow");
   clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", bad ? 6000 : 3200);
 }
 /* ---------------------------------------------------------------- undo (Ctrl+Z)
@@ -942,6 +1011,7 @@ function show(v) {
   if (v === "closed") renderClosed();
   if (v === "export") renderExport();
   if (v === "settings") renderSettings();
+  navMark();
 }
 $("lang").onchange = async () => {
   L = $("lang").value; S = await api("/api/settings", {ui_lang: L}); await loadState(); applyT(); refreshAll();
@@ -1885,7 +1955,7 @@ async function fileRows(files, force, auto) {
   const left = auto ? queueFiles("").length : 0;
   if (auto) { autoRun.n += ok; clearTimeout(autoRun.timer); autoRun.timer = setTimeout(() => { autoRun.n = 0; }, 15000); ok = autoRun.n; }
   toast([ok ? ok + " " + t(auto ? "filed_auto_n" : "filed_n") + " (" + t("undo_hint") + ")" : "", dup ? dup + " " + t("dup_n") : "", bad ? bad + " " + t("err_n") : "", advTxt,
-         left ? t("left_to_identify").replace("{n}", left) : ""].filter(Boolean).join(" · "), bad > 0);
+         left ? t("left_to_identify").replace("{n}", left) : ""].filter(Boolean).join(" · "), bad > 0, ok > 0 && !bad);
   if (curView === "proc") loadProc();
   if (!rows[selFile]) selFile = nextAfter();
   await loadState(); renderInbox(); loadInbox();
@@ -2009,10 +2079,14 @@ function ppOpen(el) {
 }
 function ppRender() {
   const el = PP.el; if (!el || !document.body.contains(el)) { ppClose(); return; }
-  const raw = el.value.trim(), q = plainTxt(raw), qd = raw.replace(/\D/g, "");
+  /* a box that takes several values (the invoices a credit note cancels): the search is the part after the last comma,
+     and what is already in the box is not offered again */
+  const multi = !!el.dataset.multi, parts = el.value.split(","), tok = (multi ? parts[parts.length - 1] : el.value).trim();
+  const raw = tok, q = plainTxt(raw), qd = raw.replace(/\D/g, "");
   let L = ppEntries();
+  if (multi) { const have = new Set(parts.slice(0, -1).map(compactTxt).filter(Boolean)); L = L.filter(p => !have.has(compactTxt(p.name))); }
   /* just opened: the whole list, what the box holds first; once typing, only what matches */
-  if (q && PP.typed) L = L.filter(p => plainTxt(p.name).includes(q) || (qd.length >= 2 && normTax(p.tax).includes(qd)));
+  if (q && PP.typed) L = L.filter(p => txtMatch(p.name + " " + (p.plain ? p.tax : ""), tok) || (qd.length >= 2 && normTax(p.tax).includes(qd)));
   if (L.length && L[0].plain) { L.sort((a, b) => (plainTxt(b.name).startsWith(q) - plainTxt(a.name).startsWith(q)) || a.name.localeCompare(b.name));
     if (PP.typed && L.length === 1 && L[0].name === raw) L = []; }       // the box already holds the only match
   else L.sort((a, b) => ((plainTxt(b.name).startsWith(q) || normTax(b.tax).startsWith(qd || "~")) - (plainTxt(a.name).startsWith(q) || normTax(a.tax).startsWith(qd || "~"))) || a.name.localeCompare(b.name));
@@ -2043,11 +2117,13 @@ function ppMark(d) {
 }
 function ppPick(i) {
   const p = PP.items[i], el = PP.el; if (!p || !el) return;
-  el.value = el.dataset.pp === "tax" ? (p.tax || p.name) : p.name;
+  if (el.dataset.multi) { const parts = el.value.split(",").map(x => x.trim()); parts[parts.length - 1] = p.name; el.value = parts.filter(Boolean).join(", ") + ", "; }
+  else el.value = el.dataset.pp === "tax" ? (p.tax || p.name) : p.name;
   ppClose();
   PP.mute = true;
   try { el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true})); } finally { PP.mute = false; }
   ppClose();
+  if (el.dataset.multi && document.activeElement === el) setTimeout(() => { if (document.activeElement === el) { ppOpen(el); PP.typed = true; ppRender(); } }, 0);
 }
 function ppClose() { if (PP.box) { PP.box.style.display = "none"; PP.box.innerHTML = ""; } PP.items = []; PP.i = -1; PP.el = null; }
 document.addEventListener("focusin", e => {
@@ -2089,6 +2165,16 @@ function partyListsHTML() {
           <datalist id="partyTaxes">${P.filter(p => p.tax).map(p => `<option value="${esc(p.tax)}">${esc(p.name)}</option>`).join("")}</datalist>`;
 }
 function plainTxt(x) { return String(x || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
+/* V1.8.0: one search rule everywhere: every word typed is found somewhere, with capitals, accents, spaces and signs ignored
+   ("ft a/12", "FTA12" and "fta-12" all find FT A/12; "joao" finds João) */
+function compactTxt(x) { return plainTxt(x).replace(/[^a-z0-9]/g, ""); }
+function txtMatch(hay, q) {
+  const h = plainTxt(hay), hc = compactTxt(hay), words = plainTxt(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const whole = compactTxt(q);
+  if (whole.length >= 2 && hc.includes(whole)) return true;
+  return words.every(w => h.includes(w) || (compactTxt(w).length >= 2 && hc.includes(compactTxt(w))));
+}
 function normTax(x) { return String(x || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase().replace(/^(PT|CHE)/, ""); }
 function findParty(by, val) {
   const P = allParties(), v = String(val || "").trim();
@@ -3066,7 +3152,7 @@ async function renderPersonPage() {
   const kinds = [...new Set(personDocs.map(d => d.doc_type))];
   const pq = plainTxt(($("ppQ") && $("ppQ").value) || "");
   const list = personDocs.filter(d => (!personKind || d.doc_type === personKind) &&
-    (!pq || plainTxt([propTypeName(d.doc_type), d.prop_ref, d.prop_address, d.number, d.party_name, fmtD(d.doc_date)].join(" ")).includes(pq)));
+    (!pq || txtMatch([propTypeName(d.doc_type), d.prop_ref, d.prop_address, d.number, d.party_name, fmtD(d.doc_date)].join(" "), pq)));
   const keepQ = ($("ppQ") && $("ppQ").value) || "";
   $("personPage").innerHTML = `
     <div class="phead"><button class="btn ghost small" onclick="show('people')">&larr; ${t("tab_people")}</button>
@@ -3165,7 +3251,7 @@ async function addPersonTo(pid, preset, after) {
     <div class="pick" id="ap_list"></div>
     <div class="actions"><button class="btn" id="ap_new">+ ${t("person_new")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button></div>`);
   const draw = () => { const q = plainTxt($("ap_q").value);
-    $("ap_list").innerHTML = list.filter(x => !q || plainTxt([x.name, x.tax, x.phone].join(" ")).includes(q)).slice(0, 30).map(x =>
+    $("ap_list").innerHTML = list.filter(x => !q || txtMatch([x.name, x.tax, x.phone].join(" "), q)).slice(0, 30).map(x =>
       `<button class="btn ghost pickrow" data-id="${x.id}"><b>${esc(x.name)}</b> <span class="muted small">${esc([x.tax, x.phone].filter(Boolean).join(" | "))}</span></button>`).join("") || `<p class="muted small">${t("no_people_all")}</p>`;
     $("ap_list").querySelectorAll(".pickrow").forEach(b => b.onclick = async () => {
       try { await api("/api/properties/" + pid + "/people", {person_id: +b.dataset.id, role: $("ap_role").value}); closeModal(); await loadState();
@@ -3179,7 +3265,7 @@ async function unlinkPerson(pid, person_id, role) {
 /* ---- closed processes */
 function renderClosed() {
   const q = plainTxt($("cQ").value);
-  const list = (S.properties || []).filter(p => !isOpen(p) && (!q || plainTxt([p.ref, p.address, p.place, (p.summary.owners || []).join(" "), p.archived_year].join(" ")).includes(q)))
+  const list = (S.properties || []).filter(p => !isOpen(p) && (!q || txtMatch([p.ref, p.address, p.place, (p.summary.owners || []).join(" "), p.archived_year].join(" "), q)))
     .sort((a, b) => (b.closed_at || "").localeCompare(a.closed_at || ""));
   $("closedRows").innerHTML = list.length ? list.map(p => `<tr class="r" onclick="openProc(${p.id})"><td><b>${esc(p.ref)}</b></td><td class="wrap">${esc(p.address || "")}</td>
     <td>${bizName(p.business)}</td><td>${t(p.state === "withdrawn" ? "proc_withdrawn" : "proc_done")}</td><td>${esc(p.archived_year || "")}</td>
@@ -3202,7 +3288,7 @@ function previewDoc(id, list) {
     const d = (propData && [...propData.docs, ...(propData.invoices || [])].find(x => x.id === id)) || docs.find(x => x.id === id) || personDocs.find(x => x.id === id) || {id};
     list = [d];
   }
-  PV.list = list; PV.i = Math.max(0, list.findIndex(x => x.id === id)); PV.zoom = 1;
+  PV.list = list; PV.i = Math.max(0, list.findIndex(x => x.id === id)); PV.zoom = 1; PV.iris = $("pvModal").style.display !== "flex";
   $("pvModal").style.display = "flex";
   pvShow();
 }
@@ -3221,7 +3307,7 @@ function pvShow() {
   $("pvGoProc").style.display = d.property_id && curView !== "proc" ? "" : "none";
   $("pvFix").style.display = !d.family || d.family === "property" ? "" : "none";
   const photo = pvIsImage(d);
-  $("pvBody").innerHTML = `<div class="pvstage ${photo ? "photo" : ""}" id="pvStage"><div class="pvin" id="pvIn"></div></div>`;
+  $("pvBody").innerHTML = `<div class="pvstage ${photo ? "photo" : ""} ${PV.iris ? "iris" : ""}" id="pvStage"><div class="pvin" id="pvIn"></div></div>`; PV.iris = false;
   const u = encodeURIComponent(d.updated_at || d.filed_at || "");
   if (pvIsVideo(d)) {
     $("pvBody").innerHTML = `<div class="pvstage photo"><video class="pvvideo" controls autoplay src="/doc-file/${d.id}"></video>
@@ -3691,8 +3777,8 @@ function renderQueue() {
           <div class="muted small" id="qPaysHelp">${t("pay_help")}</div>` : ""}
         ${isInv && !many && dt !== "comprovativo" ? `<div class="grid2" style="margin-top:10px">
             <div><label>${t("inv_dkind")}</label><select id="qKind">${invKindOptions(invKind(f))}</select></div>
-            <div>${REF_KINDS.includes(invKind(f)) ? `<label>${t(invKind(f) === "receipt" ? "inv_ref_pays" : "inv_ref_fixes")}</label><input type="text" id="qRef" list="qRefNums" autocomplete="off" value="${esc(f.ref_number || "")}" placeholder="${esc(t("inv_ref_ph"))}">
-              <datalist id="qRefNums">${refNumbers(f, qCur).map(n => `<option value="${esc(n)}">`).join("")}</datalist>` : ""}</div>
+            <div>${REF_KINDS.includes(invKind(f)) ? `<label>${t(invKind(f) === "receipt" ? "inv_ref_pays" : "inv_ref_fixes")}</label><input type="text" id="qRef" list="qRefNums" data-multi="1" autocomplete="off" value="${esc(f.ref_number || "")}" placeholder="${esc(t("inv_ref_ph"))}">
+              <datalist id="qRefNums" class="refdl" data-fn="${esc(qCur)}">${refOpts(f, qCur)}</datalist><div class="muted small">${t("inv_ref_many")}</div>` : ""}</div>
             ${invKind(f) === "receipt" ? `<div class="muted small" style="grid-column:1/-1">${t("inv_receipt_help")}</div>` : invKind(f) === "credit_note" ? `<div class="muted small" style="grid-column:1/-1">${t("inv_credit_help")}</div>` : ""}
             <div><label>${t(dtInv === "despesa" ? "exp_supplier" : "inv_client")} *${qRelLink(f)}</label><input type="text" id="qSup" list="partyNames" autocomplete="off" class="${(f.party_short || "").trim() ? "" : "warn"}" value="${esc(f.party_short || "")}"></div>
             <div><label>NIF${(f.party_tax || "").replace(/\D/g, "").length >= 9 && !f.known ? ` <a href="#" class="small" id="qLook" style="text-transform:none;letter-spacing:0">${t("lookup")}</a>` : ""}${r && r.msg && ["looking", "from_src", "from_saved"].includes(r.msg) ? ` <span class="muted small" style="text-transform:none;letter-spacing:0">${esc(t(r.msg))}</span>` : r && r.bad && r.msg ? ` <span class="small" style="color:var(--red);text-transform:none;letter-spacing:0">${esc(t(r.msg))}</span>` : ""}</label><input type="text" id="qTax" data-nif="1" autocomplete="off" value="${esc(f.party_tax || "")}"></div>
@@ -3848,7 +3934,8 @@ function renderQueue() {
   bindF("qTax", e => { f.party_tax = e.target.value.trim(); f.tax_valid = undefined; autofillParty(f, "tax", f.party_tax); recheck(r); renderQueue(); qLookSimilar(qCur); });
   bindF("qNum", e => { f.number = e.target.value.trim(); draftSoon(); });
   if ($("qKind")) $("qKind").onchange = e => { setInvKind(f, e.target.value); recheck(r); draftSoon(); renderQueue(); };
-  if ($("qRef")) $("qRef").oninput = $("qRef").onchange = e => { f.ref_number = e.target.value.trim().toUpperCase(); draftSoon(); };
+  if ($("qRef")) { $("qRef").oninput = e => { f.ref_number = refClean(e.target.value); draftSoon(); };
+    $("qRef").onchange = e => { f.ref_number = refClean(e.target.value); draftSoon(); }; $("qRef").onblur = e => { e.target.value = f.ref_number || ""; }; }
   if ($("qLook")) $("qLook").onclick = async e => { e.preventDefault(); f.party_tax = $("qTax").value.trim(); await lookupRow(qCur, true); shareInboxNames(); renderQueue(); };
   // V1.7.1: what is typed is kept at once (and in the draft), so clicking another paper before leaving the box loses nothing
   [["qNum", "number"], ["qAmt", "total"], ["qVat", "vat"], ["qNote", "note"], ["qSup", "party_short"], ["qTax", "party_tax"]].forEach(([id, k]) => {
@@ -3940,21 +4027,25 @@ function setInvKind(f, k) {
 }
 function invKindOptions(sel) { return INV_KINDS.map(k => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(t("dt_" + k))}</option>`).join(""); }
 const refNumCache = {};
+/* the invoices a note or receipt can refer to: the same supplier's or client's, filed or still in Entrada,
+   each with its date and total so the right one is easy to pick */
 function refNumbers(f, skipFn) {
-  /* numbers this note or receipt can refer to: the same supplier's or client's invoices, filed or still in Entrada */
   const key = normTax(f.party_tax || "") || plainTxt(f.party_short || f.party_name || "");
   if (!key) return [];
-  const out = new Set();
+  const out = new Map();
+  const add = (n, d, a) => { if (n && !out.has(compactTxt(n))) out.set(compactTxt(n), {n, lab: [d ? fmtD(d) : "", a != null && a !== "" ? fmtMoney(+String(a).replace(",", ".")) + " €" : ""].filter(Boolean).join(" · ")}); };
   Object.entries(rows).forEach(([fn, x]) => { const g = x.f; if (fn === skipFn || !g.number || REF_KINDS.includes(invKind(g))) return;
-    const k2 = normTax(g.party_tax || "") || plainTxt(g.party_short || g.party_name || ""); if (k2 === key) out.add(g.number); });
-  if (refNumCache[key]) refNumCache[key].forEach(n => out.add(n));
+    const k2 = normTax(g.party_tax || "") || plainTxt(g.party_short || g.party_name || ""); if (k2 === key) add(g.number, g.doc_date, g.total); });
+  if (refNumCache[key]) refNumCache[key].forEach(x => add(x.number, x.doc_date, x.amount));
   else { refNumCache[key] = []; api("/api/invoices?q=" + encodeURIComponent(f.party_tax || f.party_short || f.party_name)).then(res => {
     refNumCache[key] = (res.invoices || []).filter(d => !d.is_payment && d.number && !["credit_note", "debit_note"].includes(d.doc_type)
-      && ((d.party_tax && normTax(d.party_tax) === key) || plainTxt(d.party_name) === key)).map(d => d.number);
-    if (refNumCache[key].length && curView === "queue") { const dl = $("qRefNums"); if (dl) dl.innerHTML = refNumbers(f, skipFn).map(n => `<option value="${esc(n)}">`).join(""); }
+      && ((d.party_tax && normTax(d.party_tax) === key) || plainTxt(d.party_name) === key));
+    if (refNumCache[key].length && curView === "queue") document.querySelectorAll("datalist.refdl").forEach(dl => { const fn = dl.dataset.fn, r = rows[fn]; if (r) dl.innerHTML = refOpts(r.f, fn); });
   }).catch(() => {}); }
-  return [...out];
+  return [...out.values()];
 }
+function refOpts(f, fn) { return refNumbers(f, fn).map(x => `<option value="${esc(x.n)}" label="${esc(x.lab)}">`).join(""); }
+function refClean(v) { const seen = new Set(); return String(v || "").split(/[,;]+/).map(x => x.replace(/\s+/g, " ").trim().toUpperCase()).filter(x => x && !seen.has(compactTxt(x)) && seen.add(compactTxt(x))).join(", "); }
 
 function qBatchHTML(tg) {
   const inv = fn => rows[fn].f.family === "invoice" || INV_TYPES.includes(rows[fn].f.doc_type);
@@ -3976,10 +4067,10 @@ function qBatchHTML(tg) {
         <td><input type="text" class="qbIn" data-k="expires" value="${esc(f.expires ? fmtD(f.expires) : "")}" placeholder="${esc(datePh())}" style="width:108px"></td>${tail(fn)}</tr>`; }).join("")}
     </tbody></table></div>`;
   return head + `<div class="qbwrap"><table class="list qbt"><thead><tr><th></th><th>${t("inv_party")}</th><th>${t("inv_number")}</th><th>${t("col_date")}</th><th class="num">${t("inv_total")}</th><th class="num">${t("inv_vat")}</th><th>${t("paid")}</th><th></th></tr></thead><tbody>
-    ${tg.map(fn => { const x = rows[fn], f = x.f, isI = inv(fn);
+    ${tg.map((fn, i) => { const x = rows[fn], f = x.f, isI = inv(fn);
       return `<tr data-fn="${esc(fn)}" class="${qReady(fn) ? "ok" : ""}">${img(fn, x)}
         <td class="wrap"><b>${esc(f.party_short || f.party_name || "")}</b>${f.party_tax ? `<div class="muted small">${esc(f.party_tax)}</div>` : ""}<div class="muted small">${esc(fn)}</div>${isI ? `<div style="margin-top:4px"><select class="qbIn" data-k="inv_kind" style="width:118px;padding:4px;font-size:12px">${invKindOptions(invKind(f))}</select></div>
-          <input type="text" class="qbIn" data-k="ref_number" value="${esc(f.ref_number || "")}" placeholder="${esc(t("inv_ref_ph"))}" style="width:118px;margin-top:4px;font-size:12px;${REF_KINDS.includes(invKind(f)) ? "" : "display:none"}">` : ""}
+          <input type="text" class="qbIn" data-k="ref_number" data-multi="1" list="qbRef${i}" autocomplete="off" value="${esc(f.ref_number || "")}" placeholder="${esc(t("inv_ref_ph"))}" style="width:118px;margin-top:4px;font-size:12px;${REF_KINDS.includes(invKind(f)) ? "" : "display:none"}"><datalist id="qbRef${i}" class="refdl" data-fn="${esc(fn)}">${REF_KINDS.includes(invKind(f)) ? refOpts(f, fn) : ""}</datalist>` : ""}
           ${!isI ? `<div class="small">${esc(f.doc_type ? propTypeName(f.doc_type) : "?")}</div>` : ""}</td>
         <td>${isI ? `<input type="text" class="qbIn ${(f.number || "").trim() ? "" : "warn"}" data-k="number" value="${esc(f.number || "")}" style="width:96px">` : ""}</td>
         <td>${isI || f.doc_type !== "photos" ? `<input type="text" class="qbIn ${f.date_auto ? "auto" : isI && !f.doc_date ? "warn" : ""}" data-k="doc_date" value="${esc(f.doc_date ? fmtD(f.doc_date) : "")}" placeholder="${esc(datePh())}" style="width:92px" title="${f.date_auto ? esc(t("q_date_auto")) : ""}">` : ""}</td>
@@ -4021,7 +4112,7 @@ function qBatchBind() {
       if (k === "paid") f.paid = el.checked;
       else if (k === "inv_kind") { setInvKind(f, el.value); const rf = tr.querySelector('[data-k="ref_number"]'); if (rf) rf.style.display = REF_KINDS.includes(el.value) ? "" : "none";
         const pc = tr.querySelector('[data-k="paid"]'); if (pc) pc.checked = !!f.paid; }
-      else if (k === "ref_number") f.ref_number = el.value.trim().toUpperCase();
+      else if (k === "ref_number") f.ref_number = refClean(el.value);
       else if (k === "doc_date") { const v = el.value.trim(); f.doc_date = v ? parseD(v) : ""; f.date_auto = false; autoExpiry(f); }
       else if (k === "expires") { const v = el.value.trim(); f.expires = v ? parseD(v) : ""; f.expires_auto = false; }
       else f[k] = el.value.trim();
@@ -4796,7 +4887,8 @@ let setTab = "company";
 function sg(g, html) { return String(html || "").replace('<div class="card"', `<div class="card" data-g="${g}"`); }
 function setTabShow() {
   const box = $("settingsPage");
-  box.querySelectorAll(".card[data-g]").forEach(c => c.style.display = c.dataset.g === setTab ? "" : "none");
+  box.querySelectorAll(".card[data-g]").forEach(c => { const on = c.dataset.g === setTab, was = c.style.display === "none"; c.style.display = on ? "" : "none";
+    if (on && was) { c.classList.remove("min"); void c.offsetWidth; c.classList.add("min"); } });
   box.querySelectorAll("#stabs button").forEach(b => b.classList.toggle("on", b.dataset.g === setTab));
   masonry(box, true);
 }
@@ -4851,6 +4943,18 @@ function renderSettings() {
       <div class="muted small">${t("set_auto_file_help")}</div>
       <div class="small" style="margin-top:8px">${t("set_ocr")}: <b style="color:${S.ocr === "ok" ? "#00B050" : "#FF4040"}">${S.ocr === "ok" ? t("set_ocr_ok") : t("set_ocr_no") + " (" + esc(S.ocr || "") + ")"}</b></div>
       <div class="actions"><button class="btn" onclick="saveFiling()">${t("save")}</button></div>
+    </div>
+    <div class="card" data-g="program"><h2>${t("mo_h")}</h2>
+      <select id="s_motion" style="max-width:260px">${["Off", "Subtle", "Full"].map(v => `<option value="${v}" ${(s.motion || "Subtle") === v ? "selected" : ""}>${t("mo_" + v)}</option>`).join("")}</select>
+      <div class="muted small">${t(window.__osReduce ? "mo_os" : "mo_help")}</div>
+      <div class="actions"><button class="btn" onclick="saveMotion()">${t("save")}</button></div>
+    </div>
+    <div class="card" data-g="program" id="aboutCard"><h2>${t("ab_h")}</h2>
+      <p style="font:400 18px var(--title,Arial);margin:0 0 2px;text-transform:uppercase">Property Investor</p>
+      <p class="muted small" style="margin:0 0 4px">by EIGER VISUALS  |  ${t("ab_version")} ${esc(S.version || "")}</p>
+      <p class="muted small" style="margin:0 0 4px">&copy; ${new Date().getFullYear()} EIGER VISUALS. ${t("ab_rights")}</p>
+      <div class="actions"><button class="btn ghost small" onclick="licToggle()">${t("ab_lic")}</button></div>
+      <pre id="lic_txt"></pre>
     </div>
     <div class="card" data-g="program"><h2>${t("ui_size")}</h2>
       <select id="s_scale" style="max-width:260px"><option value="auto">${t("ui_size_auto")} (${Math.round(uiScale() * 100)}%)</option>
@@ -4912,7 +5016,9 @@ function renderSettings() {
       <p class="muted small">${t("prog_location")}: ${esc(S.data_dir)}</p>
       <div class="actions" style="flex-wrap:wrap">
         <button class="btn small" onclick="$('updPicker').click()">${t("upd_install_btn")}</button>
+        <button class="btn ghost small" onclick="updCheck(true)">${t("upd_check")}</button>
       </div>
+      <div class="muted small" id="updLooked"></div>
       <p class="muted small">${t("upd_pick_help")}</p>
       <input type="file" id="updPicker" accept=".zip,application/zip,application/x-zip-compressed" style="display:none" onchange="if (this.files[0]) installUpdate(this.files[0]); this.value = ''">
       ${S.can_install && !S.installed ? `<button class="btn small" onclick="installNow()">${t("install_btn")}</button><div class="muted small" style="margin-top:6px">${esc(S.install_target)}</div>` : ""}
@@ -5261,7 +5367,7 @@ async function renderInvoices() {
       ${shown.map(d => `<tr class="r ${picked.has(d.id) ? "picked" : ""}" data-id="${d.id}"><td onclick="event.stopPropagation()"><input type="checkbox" class="ivPick" data-id="${d.id}" ${picked.has(d.id) ? "checked" : ""}></td>
         <td style="white-space:nowrap">${esc(fmtD(d.doc_date))}</td><td><span class="kdot ${d.kind}" title="${esc(t(d.kind))}"></span></td>
         <td class="wrap">${esc(d.party_name || "")}${d.party_tax ? `<div class="muted small">${esc(d.party_tax)}</div>` : `<div class="small" style="color:var(--red)">${t("inv_no_nif")}</div>`}</td>
-        <td class="small">${d.is_payment ? `<span class="tagpay">${t("pay_tag")}</span>${d.pays_number ? `<div class="muted small">&rarr; ${esc(d.pays_number)}</div>` : ""}<div>${esc(d.number || "")}</div>` : esc(d.number || "")}${!d.is_payment && d.doc_type && d.doc_type !== "invoice" ? `<div class="small" style="color:${d.doc_type === "credit_note" ? "var(--red)" : "var(--glacier)"}">${esc(t("dt_" + d.doc_type))}${d.ref_number ? " &rarr; " + esc(d.ref_number) + (d.ref_id ? "" : ` <span title="${esc(t("inv_ref_missing"))}">?</span>`) : ""}</div>` : ""}${(d.notes || []).map(n => `<div class="small"><a href="#" onclick="event.stopPropagation();event.preventDefault();previewDoc(${n.id})">${esc(t("dt_" + n.doc_type))} ${esc(n.number || "")}</a></div>`).join("")}${d.net != null ? `<div class="muted small">${t("inv_net")}: ${fmtMoney(d.net)} €</div>` : ""}${isDup(d) ? `<div class="small" style="color:var(--red)">${t("inv_dup_mark")}</div>` : ""}</td>
+        <td class="small">${d.is_payment ? `<span class="tagpay">${t("pay_tag")}</span>${d.pays_number ? `<div class="muted small">&rarr; ${esc(d.pays_number)}</div>` : ""}<div>${esc(d.number || "")}</div>` : esc(d.number || "")}${!d.is_payment && d.doc_type && d.doc_type !== "invoice" ? `<div class="small" style="color:${d.doc_type === "credit_note" ? "var(--red)" : "var(--glacier)"}">${esc(t("dt_" + d.doc_type))}${d.ref_number ? " &rarr; " + esc(d.ref_number) + (d.ref_missing ? ` <span title="${esc(t("inv_ref_missing"))}" style="color:var(--red)">?</span>` : "") : ""}</div>` : ""}${(d.notes || []).map(n => `<div class="small"><a href="#" onclick="event.stopPropagation();event.preventDefault();previewDoc(${n.id})">${esc(t("dt_" + n.doc_type))} ${esc(n.number || "")}</a></div>`).join("")}${d.net != null ? `<div class="muted small">${t("inv_net")}: ${fmtMoney(d.net)} €</div>` : ""}${isDup(d) ? `<div class="small" style="color:var(--red)">${t("inv_dup_mark")}</div>` : ""}</td>
         <td class="small">${esc(d.category || "")}</td><td class="small">${d.ref ? esc(d.ref) : `<span class="muted">${t("inv_general")}</span>`}</td>
         <td class="num" style="white-space:nowrap">${d.amount == null ? `<span style="color:var(--red)">?</span>` : fmtMoney(d.amount) + " €"}</td><td class="num small">${d.vat_amount == null ? "" : fmtMoney(d.vat_amount)}</td>
         <td onclick="event.stopPropagation()">${d.is_payment ? `<span class="muted">&ndash;</span>` : `<button class="btn link ivPaid" data-id="${d.id}" title="${esc(t("inv_paid_toggle"))}" style="${+d.paid ? "" : "color:var(--shadow)"}">${+d.paid ? "✓ " + t("yes") : t("no")}</button>${d.proof_id ? `<div><button class="btn link small" onclick="previewDoc(${d.proof_id})">${t("pay_see_proof")}</button></div>` : ""}`}</td>
@@ -5360,7 +5466,7 @@ async function renderParties() {
   let list = [], dups = []; try { [list, dups] = await Promise.all([api("/api/parties"), api("/api/parties/duplicates")]); } catch (e) { fail(e); return; }
   window._dups = dups;
   const q = plainTxt(PQ);
-  const shown = list.filter(x => !q || plainTxt([x.name, x.legal, x.tax, ...(x.other_names || [])].join(" ")).includes(q));
+  const shown = list.filter(x => !q || txtMatch([x.name, x.legal, x.tax, ...(x.other_names || [])].join(" "), q));
   window._parties = list;
   $("partiesPage").innerHTML = (dups.length ? `<div class="card dupcard"><div class="chead"><h2>${t("pd_title")} <span class="muted">${dups.length}</span></h2>
       <button class="btn small" onclick="dupOpen(0)">${t("pd_review")}</button></div><p class="muted small" style="margin:0">${t("pd_help")}</p>
@@ -5560,7 +5666,7 @@ function invEdit(id) {
       <div><label>${t("inv_party")}</label><input type="text" id="ie_p" list="partyNames" autocomplete="off" value="${esc(d.party_name || "")}"></div><div><label>NIF</label><input type="text" id="ie_t" data-nif="1" autocomplete="off" value="${esc(d.party_tax || "")}"></div>
       <div><label>${t("inv_number")}</label><input type="text" id="ie_n" value="${esc(d.number || "")}"></div>
       ${d.is_payment ? "" : `<div><label>${t("inv_dkind")}</label><select id="ie_dt">${invKindOptions(INV_KINDS.includes(d.doc_type) ? d.doc_type : "invoice")}</select></div>
-      <div id="ie_refw" style="${["credit_note", "debit_note", "receipt"].includes(d.doc_type) ? "" : "display:none"}"><label>${t(d.doc_type === "receipt" ? "inv_ref_pays" : "inv_ref_fixes")}</label><input type="text" id="ie_ref" value="${esc(d.ref_number || "")}" placeholder="${esc(t("inv_ref_ph"))}"></div>`}
+      <div id="ie_refw" style="${["credit_note", "debit_note", "receipt"].includes(d.doc_type) ? "" : "display:none"}"><label>${t(d.doc_type === "receipt" ? "inv_ref_pays" : "inv_ref_fixes")}</label><input type="text" id="ie_ref" list="ieRefs" data-multi="1" autocomplete="off" value="${esc(d.ref_number || "")}" placeholder="${esc(t("inv_ref_ph"))}"><datalist id="ieRefs"></datalist><div class="muted small">${t("inv_ref_many")}</div></div>`}
       <div><label>${t("category")}</label><input type="text" id="ie_c" list="ieCats" value="${esc(d.category || "")}"><datalist id="ieCats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
       <div><label>${t("inv_total")} (€)</label><input type="text" id="ie_a" value="${esc(d.total || "")}"></div><div><label>${t("inv_vat")} (€)</label><input type="text" id="ie_v" value="${esc(d.vat || "")}"></div></div>
     <label>${t("process")}</label><select id="ie_pr"><option value="">${t("inv_no_proc")}</option>${propOptions(d.property_id, false)}</select>
@@ -5599,6 +5705,10 @@ function invEdit(id) {
     if (p.tax && (!$("ie_t").value.trim() || (other && other !== p))) $("ie_t").value = p.tax;
     if (p.category && !$("ie_c").value.trim()) $("ie_c").value = p.category; };
   $("ie_t").onchange = () => { const p = findParty("tax", $("ie_t").value); if (p && !$("ie_p").value.trim()) $("ie_p").value = p.name; };
+  if ($("ieRefs")) api("/api/invoices?q=" + encodeURIComponent(d.party_tax || d.party_name || "")).then(res => {
+    const mine = x => x.id !== d.id && !x.is_payment && x.number && !["credit_note", "debit_note"].includes(x.doc_type) && ((d.party_tax && x.party_tax && normTax(x.party_tax) === normTax(d.party_tax)) || plainTxt(x.party_name) === plainTxt(d.party_name));
+    if ($("ieRefs")) $("ieRefs").innerHTML = (res.invoices || []).filter(mine).map(x => `<option value="${esc(x.number)}" label="${esc([fmtD(x.doc_date), x.amount != null ? fmtMoney(x.amount) + " €" : ""].filter(Boolean).join(" · "))}">`).join("");
+  }).catch(() => {});
   if ($("ie_dt")) $("ie_dt").onchange = () => { const k = $("ie_dt").value; $("ie_refw").style.display = REF_KINDS.includes(k) ? "" : "none";
     $("ie_refw").querySelector("label").textContent = t(k === "receipt" ? "inv_ref_pays" : "inv_ref_fixes");
     if (["invoice_receipt", "simplified", "sale_slip"].includes(k) && $("ie_pd")) $("ie_pd").checked = true; };
@@ -5606,7 +5716,7 @@ function invEdit(id) {
     try { await api("/api/invoices/" + id, {kind: $("ie_k").value, doc_date: parseD($("ie_d").value) || d.doc_date, party_name: $("ie_p").value.trim(), party_tax: $("ie_t").value.trim(),
       number: $("ie_n").value.trim(), category: $("ie_c").value.trim(), total: $("ie_a").value.trim(), vat: $("ie_v").value.trim(), property_id: +$("ie_pr").value || null,
       note: $("ie_no").value.trim(), paid: $("ie_pd") ? $("ie_pd").checked : !!+d.paid,
-      ...($("ie_dt") ? {doc_type: $("ie_dt").value, ref_number: REF_KINDS.includes($("ie_dt").value) ? $("ie_ref").value.trim() : ""} : {})});
+      ...($("ie_dt") ? {doc_type: $("ie_dt").value, ref_number: REF_KINDS.includes($("ie_dt").value) ? refClean($("ie_ref").value) : ""} : {})});
       if ($("ie_pays") && (+$("ie_pays").value || null) !== (d.pays_id || null)) await api("/api/invoices/link", {proof: id, invoice: +$("ie_pays").value || null});
       closeModal(); toast(t("saved")); await loadState(); renderInvoices(); } catch (e) { $("ie_err").textContent = t(e.message); }
   };
@@ -6025,7 +6135,7 @@ async function renderContractsPage() {
   const T = S.settings.templates || [];
   const q = plainTxt(cpQ);
   const rows = list.filter(c => cpF === "all" || (cpF === "free" ? !c.property_id : c.template_id === cpF))
-    .filter(c => !q || plainTxt([ctrNo(c), c.template_name, c.parties, c.ref, c.address, c.title].join(" ")).includes(q));
+    .filter(c => !q || txtMatch([ctrNo(c), c.template_name, c.parties, c.ref, c.address, c.title].join(" "), q));
   const free = list.filter(c => !c.property_id).length;
   $("contractsPage").innerHTML = `<div class="card"><div class="chead"><h2>${t("contracts")} <span class="muted">${list.length}</span></h2>
       <span class="hrow"><button class="btn" onclick="agPick({})">+ ${t("ag_write")}</button>
@@ -6062,7 +6172,7 @@ function linkContract(cid) {
   modal(`<h2>${t("ct_link")}</h2><input type="text" id="lk_q" placeholder="${esc(t("board_search2"))}"><div class="pick" id="lk_list"></div>
     <p class="muted small">${t("ct_link_help")}</p><div class="actions"><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button></div>`);
   const draw = () => { const q = plainTxt($("lk_q").value);
-    $("lk_list").innerHTML = P.filter(p => !q || plainTxt([p.ref, p.address, p.place, (p.summary.owners || []).join(" ")].join(" ")).includes(q)).slice(0, 30)
+    $("lk_list").innerHTML = P.filter(p => !q || txtMatch([p.ref, p.address, p.place, (p.summary.owners || []).join(" ")].join(" "), q)).slice(0, 30)
       .map(p => `<button class="btn ghost pickrow" data-id="${p.id}"><b>${esc(p.ref)}</b> <span class="muted small">${esc([p.address, bizName(p.business)].filter(Boolean).join(" | "))}</span></button>`).join("") || `<p class="muted small">${t("board_none")}</p>`;
     $("lk_list").querySelectorAll(".pickrow").forEach(b => b.onclick = async () => {
       try { await api("/api/contracts/" + cid + "/link", {property_id: +b.dataset.id}); closeModal(); toast(t("ct_linked")); await loadState(); renderContractsPage(); } catch (e) { fail(e); } }); };
@@ -6074,7 +6184,7 @@ async function pickPerson(done) {
   modal(`<h2>${t("ct_pick")}</h2><input type="text" id="pp_q" placeholder="${esc(t("people_search"))}"><div class="pick" id="pp_list"></div>
     <div class="actions"><button class="btn ghost" id="pp_new">+ ${t("person_new")}</button><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button></div>`);
   const draw = () => { const q = plainTxt($("pp_q").value);
-    $("pp_list").innerHTML = ppl.filter(x => !q || plainTxt([x.name, x.tax, x.phone, x.email].join(" ")).includes(q)).slice(0, 40)
+    $("pp_list").innerHTML = ppl.filter(x => !q || txtMatch([x.name, x.tax, x.phone, x.email].join(" "), q)).slice(0, 40)
       .map(x => `<button class="btn ghost pickrow" data-id="${x.id}"><b>${esc(x.name)}</b> <span class="muted small">${esc([x.tax, x.phone].filter(Boolean).join(" | "))}</span></button>`).join("");
     $("pp_list").querySelectorAll(".pickrow").forEach(b => b.onclick = () => { closeModal(); done(+b.dataset.id); }); };
   $("pp_q").oninput = draw; draw(); $("pp_q").focus();
@@ -6326,7 +6436,7 @@ let gsTm = null, gsSeq = 0, gsItems = [];
 async function gSearch() {
   const raw = $("gQ").value.trim(), q = plainTxt(raw), seq = ++gsSeq, box = $("gRes");
   if (q.length < 2) { box.classList.remove("on"); return; }
-  const has = (...xs) => plainTxt(xs.filter(Boolean).join(" ")).includes(q);
+  const has = (...xs) => txtMatch(xs.filter(Boolean).join(" "), raw);
   const groups = [];
   const P = (S.properties || []).filter(p => has(p.ref, p.address, p.place, p.artigo, p.descricao)).slice(0, 6);
   if (P.length) groups.push([t("gs_procs"), P.map(p => ({t: p.ref, s: [p.address, p.place].filter(Boolean).join(", "), go: () => openProc(p.id)}))]);
@@ -6370,7 +6480,7 @@ function makeDocPick() {
     <div class="pick" id="md_list"></div>
     <div class="actions"><button class="btn ghost" onclick="closeModal()">${t("cancel")}</button></div>`);
   const draw = () => { const q = plainTxt($("md_q").value), tp = tps.find(x => x.id === $("md_t").value);
-    $("md_list").innerHTML = P.filter(p => tmplFits(tp, p)).filter(p => !q || plainTxt([p.ref, p.address, p.place, (p.summary.owners || []).join(" "), (p.listing_codes || []).join(" ")].join(" ")).includes(q)).slice(0, 30)
+    $("md_list").innerHTML = P.filter(p => tmplFits(tp, p)).filter(p => !q || txtMatch([p.ref, p.address, p.place, (p.summary.owners || []).join(" "), (p.listing_codes || []).join(" ")].join(" "), q)).slice(0, 30)
       .map(p => `<button class="btn ghost pickrow" data-id="${p.id}"><b>${esc(p.ref)}</b> <span class="muted small">${esc([p.address, bizName(p.business), (p.summary.owners || []).join(", ")].filter(Boolean).join(" | "))}</span></button>`).join("")
       || `<p class="muted small">${t("board_none")}</p>`;
     $("md_list").querySelectorAll(".pickrow").forEach(b => b.onclick = () => { const tid = $("md_t").value; closeModal(); openContract(+b.dataset.id, tid); }); };
@@ -6506,7 +6616,10 @@ $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
   await loadInbox();
   renderInbox();
   if (!needSetup()) show("board");
+  if (typeof applyMotion === "function") applyMotion();
+  if (window.__hideSplash) window.__hideSplash();
   checkUnify();
+  if (!needSetup() && typeof updCheck === "function") setTimeout(() => updCheck(false), 2500);
 })();
 
 /* ---------------------------------------------------------------- V1.7.0: menus, close button and Escape (as in Production Studio)
@@ -6563,6 +6676,120 @@ function modalOpen() { const m = $("modal"); return !!m && getComputedStyle(m).d
 function modalDismiss() { if (!modalOpen()) return false; const b = $("modalBox").querySelector("#mNo,[id$='No'],[id$='Cancel'],[id$='Close']"); if (b) b.click(); if (modalOpen()) closeModal(); return true; }
 (function () { const m = $("modal"); if (m && !$("mx")) { const x = document.createElement("button"); x.id = "mx"; x.className = "mx"; x.title = t("close"); x.setAttribute("aria-label", t("close")); x.innerHTML = "&times;"; x.onclick = modalDismiss; m.insertBefore(x, m.firstChild); } })();
 document.addEventListener("keydown", e => { if (e.key === "Escape" && modalOpen() && !(PP && PP.el)) { e.stopPropagation(); e.preventDefault(); modalDismiss(); } }, true);
+</script>
+<script>
+/* ---------------------------------------------------------------- V1.8.0: motion, maker's mark, waiting update, searchable lists */
+function applyMotion() {
+  const m = (S && S.settings && S.settings.motion) || "Subtle";
+  try { localStorage.setItem("pi_motion", m); } catch (e) {}
+  if (!/[?&]motion=/.test(location.search) && !navigator.webdriver) { const eff = window.__osReduce ? "Off" : m; window.__motion = eff; document.documentElement.setAttribute("data-motion", eff); }
+}
+async function saveMotion() { S.settings = (await api("/api/settings", {motion: $("s_motion").value})).settings || S.settings; await loadState(); applyMotion(); toast(t("saved")); }
+function navMark() {
+  [["header nav", "nav button.on"], ["#subnav", "#subnav button.on"]].forEach(([box, sel]) => {
+    const b = document.querySelector(box); if (!b) return;
+    let m = b.querySelector(":scope > .navmk"); const on = document.querySelector(sel);
+    if (!on || !on.offsetParent) { if (m) m.style.display = "none"; return; }
+    if (!m) { m = document.createElement("i"); m.className = "navmk"; b.appendChild(m); m.style.left = on.offsetLeft + "px"; m.style.width = on.offsetWidth + "px"; }
+    m.style.display = ""; requestAnimationFrame(() => { m.style.left = on.offsetLeft + "px"; m.style.width = on.offsetWidth + "px"; });
+  });
+}
+window.addEventListener("resize", () => navMark());
+/* a button that starts a long job shows a working dot and ignores a second click until the job is done */
+function busyRun(btn, fn) {
+  if (!btn) return fn();
+  if (btn.classList.contains("working")) return;
+  btn.classList.add("working"); btn.setAttribute("aria-busy", "true");
+  return Promise.resolve().then(fn).finally(() => { btn.classList.remove("working"); btn.removeAttribute("aria-busy"); });
+}
+["backup", "verify", "qFileNow", "expXlsx", "dossier", "zipDocs", "exportPreview", "makeZip", "registerXlsx", "ivExcel", "ivZip"].forEach(name => {
+  const f = window[name]; if (typeof f !== "function") return;
+  window[name] = function () { const ev = window.event, b = ev && ev.target && ev.target.closest ? ev.target.closest("button") : null, a = arguments; return busyRun(b, () => f.apply(this, a)); };
+});
+function aboutOpen() { show("settings"); setTabGo("program"); setTimeout(() => { const c = $("aboutCard"); if (c) c.scrollIntoView({block: "center"}); }, 60); }
+async function licToggle() {
+  const p = $("lic_txt"); if (p.style.display === "block") { p.style.display = "none"; return; }
+  if (!p.textContent) { try { p.textContent = (await api("/api/licences")).text || ""; } catch (e) {} }
+  p.style.display = "block";
+}
+/* an update zip waiting in Downloads, Desktop or Documents (also in OneDrive and iCloud) */
+async function updCheck(manual) {
+  let j; try { j = await api("/api/update/found"); } catch (e) { return; }
+  const f = (j.found || [])[0];
+  if (!f) {
+    if (manual) { toast(t("upd_none")); const l = $("updLooked"); if (l) l.textContent = t("upd_looked") + ": " + (j.looked || []).join("  |  "); }
+    return;
+  }
+  if (!manual) { try { if (sessionStorage.getItem("pi_upd_later") === f.build) return; } catch (e) {} }
+  modal(`<h2>${esc(t("upd_ready").replace("{v}", "V" + f.version))}</h2><p class="muted small">${esc(f.name)} (${esc(f.folder)})</p>
+    <div class="actions"><button class="btn" id="updGo">${t("upd_now")}</button><button class="btn ghost" id="updLater">${t("upd_later")}</button></div>`);
+  $("updLater").onclick = () => { try { sessionStorage.setItem("pi_upd_later", f.build); } catch (e) {} closeModal(); };
+  $("updGo").onclick = () => busyRun($("updGo"), async () => {
+    let r, j2 = {};
+    try { r = await fetch("/api/update/install-found", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({path: f.path})}); j2 = await r.json(); } catch (e) { toast(t("upd_failed"), true); return; }
+    if (!r.ok) { closeModal(); toast(t(j2.error || "upd_failed").replace("{v}", j2.version || "") + (j2.detail ? " " + j2.detail : ""), true); return; }
+    modal(`<h2>${t("upd_done_t")}</h2><p>${esc(t("upd_done").replace("{v}", j2.version + " (" + j2.build_label + ")"))}</p>
+      <div class="actions">${j2.can_restart ? `<button class="btn" id="upd_restart2">${t("upd_restart")}</button>` : ""}<button class="btn ghost" onclick="closeModal()">${t("upd_later")}</button></div>`);
+    if ($("upd_restart2")) $("upd_restart2").onclick = async () => { try { await api("/api/restart", {}); $("modalBox").innerHTML = `<p>${t("upd_restarting")}</p>`; } catch (e) { $("modalBox").innerHTML = `<p>${t("upd_restart_manual")}</p>`; } };
+  });
+}
+/* searchable lists: a long dropdown (processes, properties, kinds of document) becomes a field you can type in.
+   The select stays in the page, hidden, and keeps the value, so everything else works as before. */
+const ssNorm = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function searchSelect(sel) {
+  if (!sel || sel._ss || sel.multiple || !sel.parentNode) return; sel._ss = true;
+  const inp = document.createElement("input"); inp.type = "text"; inp.autocomplete = "off"; inp.spellcheck = false; inp.setAttribute("role", "combobox");
+  if (sel.id) inp.id = sel.id + "_ss";
+  const cls = () => { inp.className = (sel.className ? sel.className + " " : "") + "ss-in"; inp.style.cssText = sel.style.cssText; inp.style.display = ""; inp.title = sel.title || ""; };
+  cls(); sel.parentNode.insertBefore(inp, sel); sel.style.display = "none";
+  let pop = null, typed = false, hot = -1, items = [];
+  const vd = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  const shown = () => { const o = sel.options[sel.selectedIndex]; return o && o.value !== "" ? o.textContent : ""; };
+  const sync = () => { if (!typed) inp.value = shown(); inp.disabled = sel.disabled; inp.placeholder = sel.options.length && sel.options[0].value === "" ? sel.options[0].textContent : t("ss_type"); };
+  const entries = () => { const out = []; [...sel.children].forEach(c => { if (c.tagName === "OPTGROUP") [...c.children].forEach(o => out.push({v: o.value, t: o.textContent, g: c.label})); else out.push({v: c.value, t: c.textContent, g: ""}); }); return out; };
+  const close = () => { if (pop) { pop.remove(); pop = null; } hot = -1; typed = false; items = []; sync(); };
+  const pickIt = v => { const was = vd.get.call(sel); close(); vd.set.call(sel, v); sync(); if (was !== v) sel.dispatchEvent(new Event("change", {bubbles: true})); };
+  const mark = () => { items.forEach((d, i) => d.classList.toggle("hot", i === hot)); if (items[hot]) items[hot].scrollIntoView({block: "nearest"}); };
+  const open = () => {
+    const q = typed ? ssNorm(inp.value).split(/\s+/).filter(Boolean) : [], cur = vd.get.call(sel);
+    const list = entries().filter(e => q.length ? e.v !== "" && q.every(w => ssNorm(e.t + " " + e.g).includes(w)) : true);
+    if (!pop) { pop = document.createElement("div"); pop.className = "sspop"; document.body.appendChild(pop); }
+    pop.innerHTML = ""; items = []; let g = null;
+    list.forEach(e => { if (e.g && e.g !== g) { const h = document.createElement("div"); h.className = "gh"; h.textContent = e.g; pop.appendChild(h); } g = e.g;
+      const d = document.createElement("div"); d.className = "it" + (e.v === cur && e.v !== "" ? " on" : ""); d.textContent = e.t; d.title = e.t; d.dataset.v = e.v;
+      d.onmousedown = ev => { ev.preventDefault(); pickIt(e.v); }; pop.appendChild(d); items.push(d); });
+    if (!items.length) { const n = document.createElement("div"); n.className = "none"; n.textContent = t("ss_none"); pop.appendChild(n); }
+    hot = typed ? (items.length ? 0 : -1) : items.findIndex(d => d.classList.contains("on")); mark();
+    const k = parseFloat(getComputedStyle(document.body).zoom) || 1, r = inp.getBoundingClientRect(), below = innerHeight - r.bottom - 10, above = r.top - 10, up = below < 200 && above > below, h = Math.min(340, up ? above : below), w = Math.max(r.width, 260);
+    pop.style.width = w / k + "px"; pop.style.maxHeight = h / k + "px"; pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) / k + "px";
+    pop.style.top = (up ? Math.max(8, r.top - Math.min(h, pop.scrollHeight) - 4) : r.bottom + 4) / k + "px";
+  };
+  let had = false;
+  inp.addEventListener("focus", () => { typed = false; inp.select(); open(); });
+  inp.addEventListener("mousedown", () => { had = document.activeElement === inp; });
+  inp.addEventListener("click", () => { if (!had) return; if (pop) close(); else { typed = false; inp.select(); open(); } });
+  inp.addEventListener("input", () => { typed = true; open(); });
+  inp.addEventListener("blur", () => setTimeout(close, 120));
+  inp.addEventListener("keydown", ev => {
+    if (!pop) { if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { typed = false; open(); ev.preventDefault(); } return; }
+    if (ev.key === "ArrowDown") { hot = Math.min(items.length - 1, hot + 1); mark(); ev.preventDefault(); }
+    else if (ev.key === "ArrowUp") { hot = Math.max(0, hot - 1); mark(); ev.preventDefault(); }
+    else if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); if (items[hot]) pickIt(items[hot].dataset.v); }
+    else if (ev.key === "Escape") { ev.stopPropagation(); close(); }
+    else if (ev.key === "Tab") close();
+  });
+  window.addEventListener("scroll", ev => { if (pop && !(ev.target.closest && ev.target.closest(".sspop"))) close(); }, true);
+  Object.defineProperty(sel, "value", {configurable: true, get() { return vd.get.call(sel); }, set(v) { vd.set.call(sel, v); sync(); }});
+  sel.focus = () => inp.focus();
+  new MutationObserver(() => { sync(); if (pop) open(); }).observe(sel, {childList: true, subtree: true});
+  new MutationObserver(() => { if (sel.style.display !== "none") { cls(); sel.style.display = "none"; } else cls(); sync(); }).observe(sel, {attributes: true, attributeFilter: ["class", "disabled", "style", "title"]});
+  sel.addEventListener("change", sync); sync();
+}
+const SS_MIN = 11;        // a list of more than 10 entries gets the search field
+function ssScan(root) { (root.querySelectorAll ? root.querySelectorAll("select") : []).forEach(sel => { if (!sel._ss && !sel.dataset.nss && sel.options.length >= SS_MIN) searchSelect(sel); }); }
+new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.tagName === "SELECT") { if (n.options.length >= SS_MIN && !n._ss && !n.dataset.nss) searchSelect(n); } else ssScan(n); })); })
+  .observe(document.body, {childList: true, subtree: true});
+setTimeout(() => ssScan(document.body), 0);
 </script>
 </body>
 </html>
